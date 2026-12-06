@@ -1,0 +1,17 @@
+# Replit settings for Trivia Scale.
+# The Run button runs one command, `npm start`, which installs packages,
+# builds the web pages and starts the game server.
+
+modules = ["nodejs-20"]
+run = "npm start"
+hidden = ["node_modules", "dist"]
+
+[[ports]]
+localPort = 3000
+externalPort = 80
+
+# For game night, deploy as a "Reserved VM" (always on, one copy).
+# The game lives in the server's memory, so it must not go to sleep or run as several copies.
+[deployment]
+build = ["sh", "-c", "npm install --no-audit --no-fund && npm run build"]
+run = ["npm", "run", "serve"]
