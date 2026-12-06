@@ -1,0 +1,228 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CATEGORIES, type Difficulty } from '../shared/config';
+import type { Game } from '../server/game';
+import { newGame, startedGame } from './helpers';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Plays the current turn: the player picks a difficulty, the reader rules, the reveal runs out. */
+function playTurn(game: Game, difficulty: Difficulty, ruling: 'correct' | 'wrong'): void {
+  const turn = game.turn!;
+  expect(game.chooseDifficulty(turn.playerId, difficulty).ok).toBe(true);
+  expect(game.rule(turn.readerId, ruling).ok).toBe(true);
+  vi.advanceTimersByTime(game.settings.revealSeconds * 1000);
+}
+
+describe('the lobby', () => {
+  it('seats players, finds the same seat for the same name, and refuses blank names', () => {
+    const game = newGame();
+    const first = game.join('Kevin');
+    expect(first.ok && !first.existing).toBe(true);
+    const again = game.join('  kevin ');
+    expect(again.ok && again.existing).toBe(true);
+    expect(game.join('   ')).toEqual({ ok: false, reason: 'bad-name' });
+    expect(game.seats).toHaveLength(1);
+  });
+
+  it('uses the family list spelling and remembers names added on phones', () => {
+    const game = newGame();
+    const ann = game.join('ann');
+    expect(ann.ok && ann.seat.name).toBe('Ann');
+    game.join('Grandpa Joe');
+    expect(game.nameChoices().map((choice) => choice.name)).toEqual(['Kevin', 'Ann', 'Ben', 'Grandpa Joe']);
+  });
+
+  it('needs two players to start and has room for six', () => {
+    const game = newGame();
+    game.join('Kevin');
+    expect(game.start().ok).toBe(false);
+    for (const name of ['B', 'C', 'D', 'E', 'F']) game.join(name);
+    expect(game.join('G')).toEqual({ ok: false, reason: 'full' });
+    expect(game.start().ok).toBe(true);
+  });
+
+  it('lets nobody new join a game in progress, but still finds existing seats by name', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    expect(game.join('Zed')).toEqual({ ok: false, reason: 'closed' });
+    const back = game.join('Ann');
+    expect(back.ok && back.existing).toBe(true);
+    expect(game.nameChoices().map((choice) => choice.name).sort()).toEqual(['Ann', 'Ben', 'Kevin']);
+  });
+
+  it('lets players leave only in the lobby', () => {
+    const game = newGame();
+    const kevin = game.join('Kevin');
+    game.join('Ann');
+    game.join('Ben');
+    if (!kevin.ok) throw new Error('join failed');
+    expect(game.leave(kevin.seat.id).ok).toBe(true);
+    expect(game.seats.map((seat) => seat.name)).toEqual(['Ann', 'Ben']);
+    game.start();
+    expect(game.leave(game.seats[0].id).ok).toBe(false);
+  });
+});
+
+describe('a turn', () => {
+  it('starts everyone at the bottom, and the reader is the player who goes just before', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    expect(game.phase).toBe('difficulty');
+    expect(game.seats.every((seat) => seat.step === 0)).toBe(true);
+    const [first, , last] = game.seats;
+    expect(game.turn!.playerId).toBe(first.id);
+    expect(game.turn!.readerId).toBe(last.id);
+    expect(CATEGORIES).toContain(game.turn!.category);
+  });
+
+  it('sets a random turn order', () => {
+    const orders = new Set<string>();
+    for (let seed = 1; seed <= 20; seed++) {
+      orders.add(startedGame(['Kevin', 'Ann', 'Ben'], seed).seats.map((seat) => seat.name).join(','));
+    }
+    expect(orders.size).toBeGreaterThan(1);
+  });
+
+  it('lets only the player who is up pick the difficulty, then deals a matching question', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const { playerId, readerId, category } = game.turn!;
+    expect(game.chooseDifficulty(readerId, 'hard').ok).toBe(false);
+    expect(game.chooseDifficulty(playerId, 'hard').ok).toBe(true);
+    expect(game.phase).toBe('answer');
+    expect(game.turn!.question).toMatchObject({ category, difficulty: 'hard' });
+    expect(game.turn!.deadline).toBe(Date.now() + 30_000);
+  });
+
+  it('moves the player up 1, 2 or 3 steps for a correct easy, medium or hard answer', () => {
+    for (const [difficulty, steps] of [['easy', 1], ['medium', 2], ['hard', 3]] as const) {
+      const game = startedGame(['Kevin', 'Ann']);
+      const player = game.seatById(game.turn!.playerId)!;
+      game.chooseDifficulty(player.id, difficulty);
+      expect(game.rule(game.turn!.readerId, 'correct').ok).toBe(true);
+      expect(game.phase).toBe('reveal');
+      expect(player.step).toBe(steps);
+      expect(game.turn).toMatchObject({ result: 'correct', fromStep: 0, toStep: steps });
+    }
+  });
+
+  it('leaves the player where they are for a wrong answer', () => {
+    const game = startedGame(['Kevin', 'Ann']);
+    const player = game.seatById(game.turn!.playerId)!;
+    playTurn(game, 'hard', 'correct');
+    playTurn(game, 'easy', 'wrong');
+    expect(game.turn!.playerId).toBe(player.id);
+    game.chooseDifficulty(player.id, 'hard');
+    game.rule(game.turn!.readerId, 'wrong');
+    expect(player.step).toBe(3);
+    expect(game.turn).toMatchObject({ result: 'wrong', fromStep: 3, toStep: 3 });
+  });
+
+  it('lets only the reader rule', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const { playerId, readerId } = game.turn!;
+    game.chooseDifficulty(playerId, 'easy');
+    const bystander = game.seats.find((seat) => seat.id !== playerId && seat.id !== readerId)!;
+    expect(game.rule(playerId, 'correct').ok).toBe(false);
+    expect(game.rule(bystander.id, 'correct').ok).toBe(false);
+    expect(game.rule(readerId, 'correct').ok).toBe(true);
+  });
+
+  it('deals another question of the same difficulty when the reader skips, and restarts the clock', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const { playerId, readerId } = game.turn!;
+    game.chooseDifficulty(playerId, 'medium');
+    const first = game.turn!.question!;
+    vi.advanceTimersByTime(10_000);
+    expect(game.rule(readerId, 'skip').ok).toBe(true);
+    const second = game.turn!.question!;
+    expect(second.id).not.toBe(first.id);
+    expect(second.difficulty).toBe('medium');
+    expect(game.phase).toBe('answer');
+    expect(game.turn!.deadline).toBe(Date.now() + 30_000);
+  });
+
+  it('waits for the ruling when the answer clock runs out', () => {
+    const game = startedGame(['Kevin', 'Ann']);
+    const { playerId, readerId } = game.turn!;
+    game.chooseDifficulty(playerId, 'easy');
+    vi.advanceTimersByTime(29_000);
+    expect(game.phase).toBe('answer');
+    vi.advanceTimersByTime(1_000);
+    expect(game.phase).toBe('ruling');
+    expect(game.rule(readerId, 'wrong').ok).toBe(true);
+    expect(game.phase).toBe('reveal');
+  });
+
+  it('passes the turn after the reveal, right or wrong, and the previous player reads', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const [a, b, c] = game.seats;
+    playTurn(game, 'easy', 'wrong');
+    expect(game.phase).toBe('difficulty');
+    expect(game.turn).toMatchObject({ number: 2, playerId: b.id, readerId: a.id });
+    playTurn(game, 'easy', 'correct');
+    expect(game.turn).toMatchObject({ number: 3, playerId: c.id, readerId: b.id });
+    playTurn(game, 'easy', 'correct');
+    expect(game.turn).toMatchObject({ number: 4, playerId: a.id, readerId: c.id });
+  });
+
+  it('never gives a player the same category twice in a row', () => {
+    const game = startedGame(['Kevin', 'Ann'], 7);
+    const previous = new Map<string, string>();
+    for (let i = 0; i < 40; i++) {
+      const { playerId, category } = game.turn!;
+      expect(category).not.toBe(previous.get(playerId));
+      previous.set(playerId, category);
+      playTurn(game, 'easy', 'wrong');
+    }
+  });
+
+  it('asks all 60 questions once before repeating any', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben'], 3);
+    const asked = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      const turn = game.turn!;
+      game.chooseDifficulty(turn.playerId, (['easy', 'medium', 'hard'] as const)[i % 3]);
+      asked.add(game.turn!.question!.id);
+      game.rule(turn.readerId, 'wrong');
+      vi.advanceTimersByTime(7_000);
+    }
+    expect(asked.size).toBe(60);
+  });
+});
+
+describe('the end of a game', () => {
+  it('ends when a player reaches the top step, without going past it', () => {
+    const game = startedGame(['Kevin', 'Ann']);
+    const leader = game.seatById(game.turn!.playerId)!;
+    playTurn(game, 'hard', 'correct'); // leader: 3
+    playTurn(game, 'easy', 'wrong');
+    playTurn(game, 'hard', 'correct'); // leader: 6
+    playTurn(game, 'easy', 'wrong');
+    const turn = game.turn!;
+    game.chooseDifficulty(turn.playerId, 'hard');
+    game.rule(turn.readerId, 'correct'); // 6 + 3 would be 9: capped at 8
+    expect(leader.step).toBe(8);
+    expect(game.turn!.toStep).toBe(8);
+    expect(game.phase).toBe('reveal');
+    vi.advanceTimersByTime(7_000);
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(leader.id);
+    expect(game.chooseDifficulty(leader.id, 'easy').ok).toBe(false);
+  });
+
+  it('goes back to the lobby with the same players, ready for a new game', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    playTurn(game, 'hard', 'correct');
+    game.backToLobby();
+    expect(game.phase).toBe('lobby');
+    expect(game.turn).toBeNull();
+    expect(game.seats).toHaveLength(3);
+    expect(game.seats.every((seat) => seat.step === 0)).toBe(true);
+    vi.advanceTimersByTime(60_000); // no timer left running from the old game
+    expect(game.phase).toBe('lobby');
+    expect(game.start().ok).toBe(true);
+  });
+});
