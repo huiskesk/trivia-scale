@@ -4,7 +4,7 @@ This is a multiplayer trivia game meant for in-room competitions.
 
 The TV shows the game, and every player uses their own phone. The full plan is in [Trivia Scale Design Doc.md](Trivia%20Scale%20Design%20Doc.md).
 
-**Status: Phase 1 (Core turn) is built.** A TV page and phones can play a whole game to the top step: QR-code join, a random turn order, the player picks Easy, Medium or Hard, a rotating reader reads the question and rules on it, and the climb track shows everyone's progress. Phones that drop can rejoin. The category is picked at random (the wheel comes in Phase 2), and the 60 questions are placeholders in `data/questions.json`.
+**Status: Phase 1 (Core turn) is built.** A TV page and phones can play a whole game to the top step: QR-code join, a random turn order, the player picks Easy, Medium or Hard, a rotating reader reads the question and rules on it, and the climb on the TV shows everyone's progress. Phones that drop can rejoin. The category is picked at random (the wheel comes in Phase 2), and the 60 questions are placeholders in `data/questions.json`.
 
 ## Run it on Replit
 
@@ -14,7 +14,15 @@ The TV shows the game, and every player uses their own phone. The full plan is i
 4. Each player scans the QR code on the TV with their phone camera and taps their name.
 5. When everyone is in, click **Start game** on the TV.
 
-The Run button's address works while the Replit workspace is open. For game night, use **Deploy** and choose **Reserved VM**, so the game has a fixed address and stays on. Don't choose Autoscale: the game lives in the server's memory, so it needs one copy that never sleeps.
+The Run button's address works while the Replit workspace is open. For game night, click **Publish** and choose **Reserved VM**, so the game has a fixed address and stays on. Phones can then join without a Replit login. Don't choose Autoscale: the game lives in the server's memory, so it needs one copy that never sleeps.
+
+### Get a new version onto Replit
+
+When new code is merged into `main` on GitHub:
+
+1. In the Replit workspace, open the **Git** tab and click **Pull**.
+2. Press **Stop**, then **Run**, to try it in the workspace.
+3. Open the **Publishing** tab and click **Republish**, so the published game gets the new version too.
 
 ## Run it on your own computer
 
@@ -44,8 +52,8 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 
 This is the "done" check for Phase 1:
 
-- [ ] Three phones scan the QR code and pick their names. All three names appear on the TV.
-- [ ] **Start game** gives a turn order on the TV. The player who is up sees Easy, Medium and Hard, and the TV shows the category.
+- [ ] Three phones scan the QR code and pick their names. Each one gets a lane on the TV's climb.
+- [ ] **Start game** puts the lanes in a random turn order. The player who is up sees Easy, Medium and Hard, and the TV shows the category.
 - [ ] Only the reader's phone shows the question, the answer and the accepted answers. Everyone else sees whose turn it is.
 - [ ] **Correct** moves the player up 1, 2 or 3 steps. **Not quite** leaves them where they are. **Skip** deals a new question.
 - [ ] If nobody taps anything for 30 seconds, the TV says "Time's up!" and waits for the reader.
@@ -63,13 +71,19 @@ This is the "done" check for Phase 1:
 
 Restart the game server after editing (in Replit, press Stop, then Run).
 
+## The TV screen
+
+- **The climb, on the left.** Each player has a lane, in turn order, from Start at the bottom to the Top. A token with their initials climbs it, so the leader is easy to see from across the room. Under each lane are the player's name and a tag: **Up**, **Reads** or **Offline**. While a question is live, a dashed ring shows where a right answer takes the player.
+- **The stage, on the right.** It shows what is happening now: the QR code to join, whose turn it is and the category, the answer clock, the answer, and the winner. The Phase 2 wheel will spin here too.
+- **The bar at the top of the stage** shows the turn number, the small **Rejoin** code and **End game**.
+
 ## How it's built
 
 A Node.js server (Express + Socket.IO) holds the game. A React front end has two screens: `/host` for the TV and `/play` for phones. Screens only show what the server sends and report taps back to it, so the server is the single source of truth.
 
 ```
 client/              React front end (built with Vite)
-  src/host/          the TV screen: lobby, turns, climb track
+  src/host/          the TV screen: the climb (Climb.tsx) and the stage (HostApp.tsx)
   src/play/          the phone screen: name picker, player, reader and listener views
 server/
   game.ts            the rules: turn order, reader, difficulty, ruling, steps, winner

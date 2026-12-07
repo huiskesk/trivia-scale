@@ -10,7 +10,7 @@ hidden = ["node_modules", "dist"]
 localPort = 3000
 externalPort = 80
 
-# For game night, deploy as a "Reserved VM" (always on, one copy).
+# For game night, publish as a "Reserved VM" (always on, one copy).
 # The game lives in the server's memory, so it must not go to sleep or run as several copies.
 [deployment]
 build = ["sh", "-c", "npm install --no-audit --no-fund && npm run build"]
