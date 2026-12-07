@@ -18,7 +18,12 @@ afterEach(async () => {
 });
 
 async function startTestServer(): Promise<string> {
-  server = await startServer({ port: 0, serveFrontEnd: false, quiet: true, settings: { revealSeconds: 0.02 } });
+  server = await startServer({
+    port: 0,
+    serveFrontEnd: false,
+    quiet: true,
+    settings: { spinSeconds: 0.01, landedSeconds: 0.01, voteSeconds: 0.5, revealSeconds: 0.02 },
+  });
   return `http://127.0.0.1:${server.port}`;
 }
 
@@ -72,7 +77,10 @@ function join(phone: Phone, name: string, force = false): Promise<JoinResult> {
   return new Promise((resolve) => phone.socket.emit('join', { name, force }, resolve));
 }
 
-/** Makes a phone play its part on every turn: pick Hard when it is up, tap Correct when it reads. */
+/**
+ * Makes a phone play its part on every turn: spin, pick the first category offered,
+ * pick Hard when it is up, vote for the first category, and tap Correct when it reads.
+ */
 function autoPlay(phone: Phone): void {
   const done = new Set<string>();
   phone.socket.on('view', (view) => {
@@ -80,7 +88,17 @@ function autoPlay(phone: Phone): void {
     if (!turn || !me) return;
     const key = `${phase}:${turn.number}`;
     if (done.has(key)) return;
-    if (phase === 'difficulty' && turn.playerId === me.id) {
+    const isUp = turn.playerId === me.id;
+    if (phase === 'spin' && isUp) {
+      done.add(key);
+      phone.socket.emit('spin', 0.7);
+    } else if (phase === 'choose' && isUp) {
+      done.add(key);
+      phone.socket.emit('pickCategory', turn.options[0]);
+    } else if (phase === 'vote' && turn.vote?.voterIds.includes(me.id)) {
+      done.add(key);
+      phone.socket.emit('vote', turn.options[0]);
+    } else if (phase === 'difficulty' && isUp) {
       done.add(key);
       phone.socket.emit('chooseDifficulty', 'hard');
     } else if (phase === 'answer' && card) {
@@ -90,30 +108,39 @@ function autoPlay(phone: Phone): void {
   });
 }
 
+/** Opens a TV and phones, and seats a player on each phone. */
+async function seatPlayers(url: string, names: string[]): Promise<{ host: Host; phones: Phone[] }> {
+  const host = openHost(url);
+  const phones = names.map(() => openPhone(url));
+  await waitFor(() => host.view !== null && phones.every((phone) => phone.view !== null), 'the screens to connect');
+  for (const [index, name] of names.entries()) {
+    expect(await join(phones[index], name)).toEqual({ ok: true });
+  }
+  await waitFor(() => host.view!.players.length === names.length, 'everyone in the lobby');
+  return { host, phones };
+}
+
+function phoneOf(phones: Phone[], playerId: string): Phone {
+  return phones.find((phone) => phone.view?.me?.id === playerId)!;
+}
+
 describe('the game server', () => {
   it('plays a whole game to the top step with a TV and three phones', async () => {
     const url = await startTestServer();
-    const host = openHost(url);
-    const phones = [openPhone(url), openPhone(url), openPhone(url)];
-    await waitFor(() => host.view !== null && phones.every((phone) => phone.view !== null), 'the screens to connect');
-    expect(phones[0].view!.names.map((choice) => choice.name)).toContain('Kevin');
-
-    const names = ['Kevin', 'Player 2', 'Player 3'];
-    for (const [index, name] of names.entries()) {
-      expect(await join(phones[index], name)).toEqual({ ok: true });
-    }
-    await waitFor(() => host.view!.players.length === 3 && host.view!.canStart, 'three players in the lobby');
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
+    expect(host.view!.canStart).toBe(true);
     expect(host.view!.players.every((player) => player.connected)).toBe(true);
 
     phones.forEach(autoPlay);
     host.socket.emit('start');
-    await waitFor(() => host.view?.phase === 'finished', 'the game to finish', 8000);
+    await waitFor(() => host.view?.phase === 'finished', 'the game to finish', 15000);
 
     const view = host.view!;
     const winner = view.players.find((player) => player.id === view.winnerId)!;
-    expect(winner.step).toBe(8);
-    // Everyone answers Hard correctly, so the first player reaches the top on their third turn: turn 7.
-    expect(view.turn!.number).toBe(7);
+    expect(winner.step).toBe(16);
+    // Everyone answers Hard correctly: 3 steps a turn, so the first player reaches the top
+    // of the 16 steps on their sixth turn, which is turn 16.
+    expect(view.turn!.number).toBe(16);
     expect(view.turn!.answer).not.toBeNull();
     expect(phones.some((phone) => phone.sawSomeoneElsesCard)).toBe(false);
 
@@ -159,13 +186,9 @@ describe('the game server', () => {
 
   it('lets a player rejoin mid-game by scanning again and picking their name', async () => {
     const url = await startTestServer();
-    const host = openHost(url);
-    const phones = [openPhone(url), openPhone(url), openPhone(url)];
-    await waitFor(() => phones.every((phone) => phone.view !== null), 'the phones to connect');
-    for (const [index, name] of ['Kevin', 'Player 2', 'Player 3'].entries()) await join(phones[index], name);
-    await waitFor(() => host.view?.canStart === true, 'the lobby to fill');
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
     host.socket.emit('start');
-    await waitFor(() => host.view?.phase === 'difficulty', 'the first turn');
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
 
     // The player who is up loses their phone.
     const upId = host.view!.turn!.playerId;
@@ -184,9 +207,51 @@ describe('the game server', () => {
     // Picking their own name puts them straight back, and it's still their turn.
     expect(await join(fresh, upName)).toEqual({ ok: true });
     await waitFor(() => fresh.view?.me?.id === upId, 'them to be back in their seat');
-    expect(fresh.view!.phase).toBe('difficulty');
+    expect(fresh.view!.phase).toBe('spin');
     expect(fresh.view!.turn!.playerId).toBe(upId);
-    fresh.socket.emit('chooseDifficulty', 'easy');
-    await waitFor(() => host.view?.phase === 'answer', 'the game to carry on');
+    fresh.socket.emit('spin', 1);
+    await waitFor(() => host.view?.phase === 'spinning', 'the wheel to spin');
+    expect(host.view!.turn!.spin).toMatchObject({ turns: 6, direction: 1 });
+  });
+
+  it('lets any player start a game, and end it for everyone', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann']);
+    const watcher = openPhone(url); // a phone that has not picked a name
+    await waitFor(() => phones[1].view?.canStart === true && watcher.view !== null, 'the phones to see the lobby');
+
+    watcher.socket.emit('start');
+    phones[1].socket.emit('spin', 1); // nothing to spin in the lobby
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(host.view!.phase).toBe('lobby');
+
+    phones[1].socket.emit('start');
+    await waitFor(() => host.view?.phase === 'spin', 'the game to start');
+    phones[0].socket.emit('backToLobby');
+    await waitFor(() => host.view?.phase === 'lobby', 'the game to end');
+    expect(host.view!.players.map((player) => player.name).sort()).toEqual(['Ann', 'Kevin']);
+  });
+
+  it('lets a player leave mid-game and come back, keeping their place', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
+    host.socket.emit('start');
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
+
+    // A player who is not up leaves: they keep their seat, but sit out.
+    const turn = host.view!.turn!;
+    const leaver = host.view!.players.find((player) => player.id !== turn.playerId && player.id !== turn.readerId)!;
+    const leaverPhone = phoneOf(phones, leaver.id);
+    leaverPhone.socket.emit('leave');
+    await waitFor(() => host.view!.players.find((player) => player.id === leaver.id)?.away === true, 'the TV to show them away');
+    expect(leaverPhone.view!.me?.id).toBe(leaver.id);
+
+    leaverPhone.socket.emit('rejoin');
+    await waitFor(() => host.view!.players.find((player) => player.id === leaver.id)?.away === false, 'them to be back');
+
+    // When the player who is up leaves, the next player is up.
+    phoneOf(phones, turn.playerId).socket.emit('leave');
+    await waitFor(() => host.view!.turn!.number === 2, 'the next turn');
+    expect(host.view!.turn!.playerId).not.toBe(turn.playerId);
   });
 });

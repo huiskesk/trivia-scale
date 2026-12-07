@@ -2,7 +2,7 @@
 // The server is the only source of truth: screens show the view they are sent
 // and report taps back as events.
 
-import type { Category, Difficulty } from './config';
+import type { Category, Difficulty, Wedge } from './config';
 
 /** One trivia question, in the Question format from the design doc. */
 export interface Question {
@@ -21,10 +21,24 @@ export interface Question {
 
 /**
  * The steps of a game.
- * lobby → difficulty → answer → (ruling) → reveal → next player's difficulty … → finished
- * "ruling" means the answer clock ran out and the game is waiting for the reader.
+ * lobby → spin → spinning → (choose or vote) → difficulty → answer → (ruling) → reveal → next player's spin … → finished
+ * - spin: waiting for the player who is up to flick the wheel on their phone.
+ * - spinning: the wheel is turning, then shows where it landed.
+ * - choose: the wheel landed on Player's Choice, so the player picks the category.
+ * - vote: the wheel landed on Family's Choice, so everyone else votes on it.
+ * - ruling: the answer clock ran out and the game is waiting for the reader.
  */
-export type Phase = 'lobby' | 'difficulty' | 'answer' | 'ruling' | 'reveal' | 'finished';
+export type Phase =
+  | 'lobby'
+  | 'spin'
+  | 'spinning'
+  | 'choose'
+  | 'vote'
+  | 'difficulty'
+  | 'answer'
+  | 'ruling'
+  | 'reveal'
+  | 'finished';
 
 /** What the reader can tap: Correct, Not quite, or Skip (a bad question). */
 export type Ruling = 'correct' | 'wrong' | 'skip';
@@ -35,13 +49,52 @@ export interface PlayerInfo {
   color: string;
   step: number;
   connected: boolean;
+  /** True while the player sits out a game they left: their turns are skipped until they rejoin. */
+  away: boolean;
+}
+
+/** One spin of the wheel. The server picks where it lands; every screen animates the same spin. */
+export interface SpinInfo {
+  /** The wedge it lands on, as an index into WHEEL. */
+  wedge: number;
+  /** Where in that wedge the pointer stops, from 0 to 1, so it doesn't always stop dead center. */
+  offset: number;
+  /** Whole turns before it lands: a harder flick spins more. */
+  turns: number;
+  /** 1 spins clockwise, -1 counterclockwise, the way the phone was flicked. */
+  direction: 1 | -1;
+  /** How long it spins (ms). */
+  duration: number;
+  /** When it started, in server time (ms). */
+  startedAt: number;
+}
+
+/** The vote when the wheel lands on Family's Choice. */
+export interface VoteInfo {
+  /** Who can vote: everyone still playing except the player who is up. */
+  voterIds: string[];
+  /** Who has voted so far. What they voted for stays secret until the vote closes. */
+  votedIds: string[];
+  /** When the vote closes, in server time (ms), or null once it has. */
+  deadline: number | null;
+  /** Once the vote has closed: the votes for each category. */
+  tally: Partial<Record<Category, number>> | null;
+  /** True if the category was drawn at random: a tie, or nobody voted. */
+  random: boolean;
 }
 
 export interface TurnInfo {
   number: number;
   playerId: string;
   readerId: string;
-  category: Category;
+  spin: SpinInfo | null;
+  /** Where the wheel landed, once it has. */
+  wedge: Wedge | null;
+  /** The categories to choose from on Player's Choice or Family's Choice: all but the player's previous one. */
+  options: Category[];
+  vote: VoteInfo | null;
+  /** Null until the wheel, the player or the family has settled it. */
+  category: Category | null;
   difficulty: Difficulty | null;
   /** When the answer clock runs out, in server time (ms). */
   deadline: number | null;
@@ -55,6 +108,7 @@ export interface TurnInfo {
 export interface Rules {
   trackLength: number;
   stepsFor: Record<Difficulty, number>;
+  voteSeconds: number;
   answerSeconds: number;
   minPlayers: number;
   maxPlayers: number;
@@ -68,6 +122,8 @@ export interface PublicView {
   turn: TurnInfo | null;
   winnerId: string | null;
   rules: Rules;
+  /** True in the lobby once enough players have joined. The TV or any player's phone can then start. */
+  canStart: boolean;
   /** The server's clock when this view was sent, so countdowns agree. */
   serverNow: number;
 }
@@ -77,7 +133,6 @@ export interface HostView extends PublicView {
   role: 'host';
   /** e.g. http://192.168.1.20:3000, so the QR code works when the host page was opened as localhost. */
   lanOrigin: string | null;
-  canStart: boolean;
 }
 
 /** The question card, sent only to the reader's phone while the question is live. */
@@ -103,6 +158,8 @@ export interface PhoneView extends PublicView {
   /** False once a game has started or the game is full: only existing seats can be taken back. */
   canJoin: boolean;
   card: ReaderCard | null;
+  /** This phone's vote on Family's Choice, while the vote is open. */
+  myVote: Category | null;
 }
 
 export type JoinResult =
@@ -117,10 +174,18 @@ export type HelloMessage =
 export interface ClientToServerEvents {
   hello: (message: HelloMessage) => void;
   join: (message: { name: string; force?: boolean }, reply: (result: JoinResult) => void) => void;
+  /** In the lobby: give up the seat. During a game: sit out until rejoining. */
   leave: () => void;
+  /** Come back into the game after leaving it. */
+  rejoin: () => void;
   start: () => void;
+  /** Flick strength from -1 to 1. The sign is the direction: negative spins counterclockwise. */
+  spin: (strength: number) => void;
+  pickCategory: (category: Category) => void;
+  vote: (category: Category) => void;
   chooseDifficulty: (difficulty: Difficulty) => void;
   rule: (ruling: Ruling) => void;
+  /** End the game (or a finished game) and go back to the lobby. */
   backToLobby: () => void;
 }
 

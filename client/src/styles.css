@@ -246,6 +246,94 @@ button:disabled {
   font-size: 0.9em;
 }
 
+/* The wheel, on the TV and on the phone of the player who is up. */
+
+.wheel {
+  position: relative;
+  aspect-ratio: 1;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.wheel > svg:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1.2vh 2.2vh rgba(0, 0, 0, 0.5));
+}
+
+.wheel.is-flickable > svg:first-child {
+  cursor: grab;
+  touch-action: none;
+}
+
+.wheel-shadow {
+  fill: #0b1226;
+}
+
+.wedge {
+  transition: opacity 0.5s ease;
+}
+
+.wedge path {
+  stroke: rgba(11, 18, 38, 0.6);
+  stroke-width: 0.8;
+}
+
+.wedge-icon {
+  font-size: 13px;
+}
+
+.wedge-label {
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.wheel.has-landed .wedge:not(.is-landed) {
+  opacity: 0.3;
+}
+
+.wedge.is-landed path {
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+
+.wheel-peg {
+  fill: #fde68a;
+}
+
+.wheel-rim {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 4;
+}
+
+.wheel-hub {
+  fill: #0b1226;
+  stroke: var(--gold);
+  stroke-width: 3.5;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -5%;
+  left: 45.5%;
+  width: 9%;
+  aspect-ratio: 20 / 26;
+  overflow: visible;
+  transform-origin: 50% 12%;
+  filter: drop-shadow(0 0.4vh 0.5vh rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+
+.wheel-pointer path {
+  fill: #fff;
+  stroke: #0b1226;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
 /* ---------- TV (/host) ---------- */
 
 .tv {
@@ -500,6 +588,155 @@ button:disabled {
   margin-top: 1vh;
 }
 
+/* The wheel on the stage, with what it means beside it. */
+
+.stage-wheel {
+  flex-direction: row;
+  justify-content: center;
+  gap: calc(var(--u) * 4);
+  width: 100%;
+}
+
+.wheel-tv {
+  flex: none;
+  width: min(64vh, 50cqw);
+}
+
+.wheel-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2.4vh;
+  min-width: 0;
+  max-width: 42cqw;
+  text-align: left;
+}
+
+/* Sized so the longest name (Entertainment) fits beside the wheel on any screen. */
+.landed-category {
+  max-width: 100%;
+  padding-inline: calc(var(--u) * 2);
+  font-size: min(calc(var(--u) * 3.4), 3.6cqw);
+  white-space: normal;
+  animation: landed-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes landed-pop {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+
+@container (max-width: 760px) {
+  .stage-wheel {
+    flex-direction: column;
+    gap: 2.4vh;
+  }
+
+  .wheel-tv {
+    width: min(50vh, 78cqw);
+  }
+
+  .wheel-side {
+    align-items: center;
+    max-width: none;
+    text-align: center;
+  }
+
+  /* Under the wheel there is the whole width, so the name can be bigger. */
+  .landed-category {
+    font-size: min(calc(var(--u) * 3.4), 5.4cqw);
+  }
+}
+
+/* Player's Choice and Family's Choice */
+
+.stage-choice {
+  width: 100%;
+}
+
+.category-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: calc(var(--u) * 1);
+  width: min(100%, calc(var(--u) * 92));
+}
+
+.category-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5vh;
+  padding: 1.4vh calc(var(--u) * 0.6);
+  border: 3px solid var(--border);
+  border-radius: calc(var(--u) * 1.1);
+  background: var(--surface);
+  font-size: min(calc(var(--u) * 1.5), 2.6cqw);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.category-chip .category-icon {
+  margin: 0;
+  font-size: 2em;
+}
+
+.category-chip small {
+  font-size: 0.75em;
+  color: var(--muted);
+}
+
+.category-chip.is-out {
+  border-style: dashed;
+  opacity: 0.4;
+}
+
+.vote-status {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+}
+
+.clock-vote {
+  flex: none;
+  width: 11vh;
+  height: 11vh;
+}
+
+.clock-vote .clock-number {
+  font-size: 4.4vh;
+}
+
+.voters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.9);
+}
+
+.voter {
+  padding: 0.7vh calc(var(--u) * 1.4);
+  border: 3px solid var(--player);
+  border-radius: 999px;
+  color: var(--player);
+  font-size: calc(var(--u) * 1.6);
+  font-weight: 900;
+  opacity: 0.6;
+}
+
+.voter.has-voted {
+  background: var(--player);
+  color: #0b1020;
+  opacity: 1;
+}
+
+.choice-note {
+  font-size: calc(var(--u) * 1.7);
+  font-weight: 700;
+  color: var(--muted);
+}
+
+
 /* Lobby */
 
 .lobby {
@@ -666,8 +903,8 @@ button:disabled {
 }
 
 .lane-track {
-  /* A token's size: fits the lane's width and one step's height. */
-  --size: min(74cqw, calc(100cqh / var(--rows) * 0.78));
+  /* A token's size: fits the lane's width, and is a little taller than one step so it reads from across the room. */
+  --size: min(74cqw, calc(100cqh / var(--rows) * 1.15));
   position: relative;
   flex: 1;
   border-radius: calc(var(--u) * 1.1);
@@ -762,6 +999,12 @@ button:disabled {
 
 .lane.is-offline .lane-fill {
   opacity: 0.2;
+}
+
+/* A player who left the game: their lane fades until they rejoin. */
+.lane.is-away .lane-track,
+.lane.is-away .lane-name {
+  opacity: 0.4;
 }
 
 .lane.is-winner .lane-token {
@@ -903,6 +1146,11 @@ button:disabled {
   color: #fff;
 }
 
+.tag-away {
+  background: #3b4370;
+  color: #fff;
+}
+
 .tag-winner {
   background: var(--gold);
   color: #1d1400;
@@ -970,17 +1218,115 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 16px 12px 20px;
+  min-height: 60px;
+  padding: 8px 8px 8px 20px;
   border-radius: 14px;
   background: var(--surface);
   box-shadow: inset 6px 0 0 var(--player);
   font-size: 19px;
 }
 
+.me-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .me-step {
   margin-left: auto;
   color: var(--muted);
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.menu-button {
+  flex: none;
+  width: 48px;
+  height: 44px;
+  margin-left: auto;
+  border: none;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.me-step + .menu-button {
+  margin-left: 0;
+}
+
+/* The menu: a sheet that slides up from the bottom. */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(3, 6, 16, 0.72);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+  padding: 22px 16px max(20px, env(safe-area-inset-bottom));
+  border: 2px solid var(--border);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  background: var(--bg-2);
+  animation: sheet-up 0.22s ease-out;
+}
+
+@keyframes sheet-up {
+  from {
+    translate: 0 40%;
+    opacity: 0;
+  }
+}
+
+.sheet h2 {
+  text-align: center;
+}
+
+.sheet .btn-big {
+  min-height: 64px;
+  font-size: 22px;
+}
+
+.sheet-note {
+  margin-top: -4px;
+  font-size: 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.btn-danger {
+  border-color: var(--bad);
+  background: transparent;
+  color: var(--bad);
+}
+
+.btn-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.phone .big-icon {
+  font-size: 64px;
+}
+
+.confirm-start {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
 }
 
 .big-check {
@@ -1037,20 +1383,104 @@ button:disabled {
   border-color: var(--gold);
 }
 
-.add-name {
+.name-form {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.name-form input {
+  min-width: 0;
+  min-height: 70px;
+  padding: 0 18px;
+  border: 3px solid var(--gold);
+  border-radius: 16px;
+  background: var(--bg-2);
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.name-form input::placeholder {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.name-form input:focus {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.35);
+}
+
+/* Spinning the wheel */
+
+.spin-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.wheel-phone {
+  width: min(82vw, 42vh, 420px);
+  width: min(82vw, 42dvh, 420px);
+  margin: 10px 0 4px;
+}
+
+.spin-hint {
+  min-height: 2.7em;
+  font-size: 17px;
+  color: var(--muted);
+}
+
+.spin-hint.is-warning {
+  color: var(--gold);
+  font-weight: 800;
+}
+
+/* Picking a category: Player's Choice, or a vote on Family's Choice */
+
+.category-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.add-name input {
-  flex: 1;
+.category-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  min-height: 62px;
-  padding: 0 14px;
+  min-height: 64px;
+  padding: 8px 10px;
   border: 2px solid var(--border);
   border-radius: 14px;
-  background: var(--bg-2);
-  font-size: 22px;
+  background: var(--surface-2);
+  font-size: clamp(15px, 4.3vw, 18px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.category-button .category-icon {
+  margin: 0;
+  font-size: 1.35em;
+}
+
+.category-button.is-picked {
+  border-color: var(--gold);
+  background: #3a2905;
+  box-shadow: 0 0 0 2px var(--gold);
+  opacity: 1;
+}
+
+.vote-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 16px;
+  color: var(--muted);
 }
 
 /* Picking a difficulty */

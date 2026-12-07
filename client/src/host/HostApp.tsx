@@ -1,16 +1,26 @@
 // The TV screen (/host).
 // Left: the climb, with a lane for each player. Right: the stage, which shows what is happening
-// now: joining, the category and difficulty, the question clock, the answer and the winner.
+// now: joining, the wheel, the category and difficulty, the question clock, the answer and the winner.
 // The TV only shows what the server sends. Its only buttons are Start game, End game and New game.
 
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { DIFFICULTIES, difficultyLabel, stepsLabel } from '../../../shared/config';
+import {
+  CATEGORIES,
+  DIFFICULTIES,
+  difficultyLabel,
+  FAMILYS_CHOICE,
+  PLAYERS_CHOICE,
+  stepsLabel,
+  WHEEL,
+  type Category,
+} from '../../../shared/config';
 import type { HelloMessage, HostView, TurnInfo } from '../../../shared/types';
 import { socket } from '../socket';
-import { Brand, CategoryName, Clock, cx, findPlayer, Name } from '../ui';
+import { Brand, CATEGORY_ICONS, CategoryName, Clock, cx, findPlayer, Name, playerStyle, WedgeName } from '../ui';
 import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
+import { Wheel } from '../Wheel';
 import { Climb } from './Climb';
 
 const hostHello = (): HelloMessage => ({ role: 'host' });
@@ -104,7 +114,7 @@ function Lobby({ view, join }: { view: HostView; join: { url: string; unreachabl
         <h1>Scan to join</h1>
         <ol className="lobby-steps">
           <li>Point your phone's camera at the code.</li>
-          <li>Tap your name.</li>
+          <li>Type your name and tap Join.</li>
         </ol>
         <p className="join-url">{join.url}</p>
         {join.unreachable && (
@@ -122,7 +132,9 @@ function Lobby({ view, join }: { view: HostView; join: { url: string; unreachabl
         </button>
         <p className="lobby-note">
           {count === 0 ? 'Nobody has joined yet.' : `${count} of ${maxPlayers} players.`}{' '}
-          {count < minPlayers ? `At least ${minPlayers} are needed.` : 'The turn order is picked at random.'}
+          {count < minPlayers
+            ? `At least ${minPlayers} are needed.`
+            : 'Start here or on any phone. The turn order is picked at random.'}
         </p>
       </div>
     </div>
@@ -133,9 +145,11 @@ function Lobby({ view, join }: { view: HostView; join: { url: string; unreachabl
 function TurnTags({ turn, steps }: { turn: TurnInfo; steps: number }) {
   return (
     <div className="turn-tags">
-      <span className="category category-small">
-        <CategoryName category={turn.category} />
-      </span>
+      {turn.category && (
+        <span className="category category-small">
+          <CategoryName category={turn.category} />
+        </span>
+      )}
       {turn.difficulty && (
         <span className={`difficulty-tag d-${turn.difficulty}`}>
           {difficultyLabel(turn.difficulty)} · {stepsLabel(steps)}
@@ -175,6 +189,55 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
   const steps = turn.difficulty ? stepsFor[turn.difficulty] : 0;
 
   switch (view.phase) {
+    case 'spin':
+    case 'spinning':
+      return <WheelStage key={turn.number} view={view} clockOffset={clockOffset} />;
+
+    case 'choose':
+      return (
+        <div className="stage stage-choice">
+          <h1>
+            <WedgeName wedge={PLAYERS_CHOICE} />!
+          </h1>
+          <p className="hint">
+            <Name player={player} /> is picking the category on their phone.
+          </p>
+          <CategoryBoard options={turn.options} />
+        </div>
+      );
+
+    case 'vote': {
+      const vote = turn.vote;
+      return (
+        <div className="stage stage-choice">
+          <h1>
+            <WedgeName wedge={FAMILYS_CHOICE} />!
+          </h1>
+          <p className="hint">
+            Everyone but <Name player={player} /> votes on their phone. Most votes wins; a tie is settled at random.
+          </p>
+          {vote && (
+            <div className="vote-status">
+              <Clock deadline={vote.deadline} clockOffset={clockOffset} totalSeconds={view.rules.voteSeconds} className="clock-vote" />
+              <div className="voters">
+                {vote.voterIds.map((id) => {
+                  const voter = findPlayer(view, id);
+                  const voted = vote.votedIds.includes(id);
+                  return (
+                    <span key={id} className={cx('voter', voted && 'has-voted')} style={playerStyle(voter?.color)}>
+                      {voter?.name ?? 'Someone'}
+                      {voted ? ' ✓' : ''}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <CategoryBoard options={turn.options} />
+        </div>
+      );
+    }
+
     case 'difficulty':
       return (
         <div className="stage stage-difficulty">
@@ -182,9 +245,12 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
             <Name player={player} />
             's turn
           </h1>
-          <div className="category">
-            <CategoryName category={turn.category} />
-          </div>
+          {turn.category && (
+            <div className="category">
+              <CategoryName category={turn.category} />
+            </div>
+          )}
+          <ChoiceNote view={view} turn={turn} />
           <div className="difficulty-options">
             {DIFFICULTIES.map((difficulty) => {
               const landing = Math.min(trackLength, (player?.step ?? 0) + stepsFor[difficulty]);
@@ -259,4 +325,120 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
     default:
       return null;
   }
+}
+
+/** The wheel on the stage: waiting for a flick, spinning, then where it landed. */
+function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
+  const turn = view.turn!;
+  const player = findPlayer(view, turn.playerId);
+  const reader = findPlayer(view, turn.readerId);
+  const [stoppedAt, setStoppedAt] = useState<number | null>(null);
+  const spin = turn.spin;
+  const landed = spin !== null && stoppedAt === spin.startedAt;
+  const wedge = spin ? WHEEL[spin.wedge] : null;
+
+  let side: ReactNode;
+  if (!spin) {
+    side = (
+      <>
+        <h1>
+          <Name player={player} />
+          's turn
+        </h1>
+        <p className="callout">Flick the wheel on your phone!</p>
+        <p className="hint">
+          <Name player={reader} /> will read the question.
+        </p>
+      </>
+    );
+  } else if (!landed || !wedge) {
+    side = (
+      <>
+        <h1>
+          <Name player={player} /> spins…
+        </h1>
+        <p className="hint">Where will it land?</p>
+      </>
+    );
+  } else {
+    side = (
+      <>
+        <p className="kicker">The wheel says</p>
+        <div className="category landed-category">
+          <WedgeName wedge={wedge} />
+        </div>
+        <p className="hint">
+          {wedge === PLAYERS_CHOICE ? (
+            <>
+              <Name player={player} /> picks the category!
+            </>
+          ) : wedge === FAMILYS_CHOICE ? (
+            <>Everyone else votes on the category!</>
+          ) : (
+            <>
+              Next, <Name player={player} /> picks how hard.
+            </>
+          )}
+        </p>
+      </>
+    );
+  }
+
+  return (
+    <div className="stage stage-wheel">
+      <Wheel
+        spin={spin}
+        clockOffset={clockOffset}
+        landedWedge={landed ? spin.wedge : null}
+        onStop={setStoppedAt}
+        className="wheel-tv"
+      />
+      <div className="wheel-side">{side}</div>
+    </div>
+  );
+}
+
+/** Every category for a choice, with the ones on offer lit up. */
+function CategoryBoard({ options }: { options: Category[] }) {
+  return (
+    <div className="category-board">
+      {CATEGORIES.map((category) => {
+        const offered = options.includes(category);
+        return (
+          <div key={category} className={cx('category-chip', !offered && 'is-out')}>
+            <span className="category-icon" aria-hidden="true">
+              {CATEGORY_ICONS[category]}
+            </span>
+            <span>{category}</span>
+            {!offered && <small>last turn</small>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Who picked the category, when it wasn't the wheel. */
+function ChoiceNote({ view, turn }: { view: HostView; turn: TurnInfo }) {
+  if (turn.wedge === PLAYERS_CHOICE) {
+    return (
+      <p className="choice-note">
+        <WedgeName wedge={PLAYERS_CHOICE} />: <Name player={findPlayer(view, turn.playerId)} /> picked it
+      </p>
+    );
+  }
+  const tally = turn.vote?.tally;
+  if (turn.wedge !== FAMILYS_CHOICE || !tally) return null;
+  const total = Object.values(tally).reduce((sum, votes) => sum + (votes ?? 0), 0);
+  const votes = turn.category ? (tally[turn.category] ?? 0) : 0;
+  return (
+    <p className="choice-note">
+      <WedgeName wedge={FAMILYS_CHOICE} />:{' '}
+      {total === 0
+        ? 'nobody voted, so it was drawn at random'
+        : turn.vote?.random
+          ? 'a tie, settled at random'
+          : `${votes} of ${total} ${total === 1 ? 'vote' : 'votes'}`}
+    </p>
+  );
 }

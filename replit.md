@@ -25,5 +25,5 @@ Keep the existing `client/`, `server/`, `shared/`, `data/`, and `tests/` structu
 
 The running game is held in server memory. Restarting the server clears it.
 Questions are in `data/questions.json`; the name list is in `data/family.json`.
-The imported question bank contains placeholder content.
+The question bank has 300 questions (10 per category and difficulty), marked `unreviewed` until a person checks them.
 Publishing is separate from running the workspace; preserve the existing deployment settings unless asked to change them.

@@ -1,7 +1,7 @@
 // Small pieces shared by the TV and phone screens.
 
 import { useEffect, useReducer, type CSSProperties } from 'react';
-import type { Category } from '../../shared/config';
+import { FAMILYS_CHOICE, PLAYERS_CHOICE, type Category, type Wedge } from '../../shared/config';
 import type { PlayerInfo, PublicView } from '../../shared/types';
 
 /** Joins class names, skipping empty ones. */
@@ -41,14 +41,42 @@ export const CATEGORY_ICONS: Record<Category, string> = {
   Entertainment: '🎬',
 };
 
+/** Icons for every wedge of the wheel: the categories, plus the two choice wedges. */
+export const WEDGE_ICONS: Record<Wedge, string> = {
+  ...CATEGORY_ICONS,
+  [PLAYERS_CHOICE]: '🙋',
+  [FAMILYS_CHOICE]: '👪',
+};
+
+/** Wedge colors. Neighbors on the wheel never share a hue, and the two choice wedges are light. */
+export const WEDGE_COLORS: Record<Wedge, string> = {
+  History: '#b91c1c',
+  Geography: '#15803d',
+  Science: '#1d4ed8',
+  Literature: '#a16207',
+  Philosophy: '#6d28d9',
+  [PLAYERS_CHOICE]: '#facc15',
+  'Art & Music': '#be185d',
+  Sports: '#0f766e',
+  Automotive: '#c2410c',
+  Technology: '#0369a1',
+  Entertainment: '#7e22ce',
+  [FAMILYS_CHOICE]: '#e2e8f0',
+};
+
 /** A category's icon and name. */
 export function CategoryName({ category }: { category: Category }) {
+  return <WedgeName wedge={category} />;
+}
+
+/** A wedge's icon and name. */
+export function WedgeName({ wedge }: { wedge: Wedge }) {
   return (
     <>
       <span className="category-icon" aria-hidden="true">
-        {CATEGORY_ICONS[category]}
+        {WEDGE_ICONS[wedge]}
       </span>
-      {category}
+      {wedge}
     </>
   );
 }

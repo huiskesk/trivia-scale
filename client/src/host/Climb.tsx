@@ -17,7 +17,7 @@ interface ClimbProps {
   stepsFor: Record<Difficulty, number>;
 }
 
-type Tag = 'offline' | 'winner' | 'up' | 'reads';
+type Tag = 'away' | 'offline' | 'winner' | 'up' | 'reads';
 
 export function Climb({ phase, players, turn, winnerId, trackLength, stepsFor }: ClimbProps) {
   const rows = trackLength + 1;
@@ -56,20 +56,23 @@ export function Climb({ phase, players, turn, winnerId, trackLength, stepsFor }:
               ? Math.min(trackLength, player.step + stepsFor[turn.difficulty])
               : null;
           const missed = isUp && phase === 'reveal' && turn?.result === 'wrong';
-          const tag: Tag | null = !player.connected
-            ? 'offline'
-            : isWinner
-              ? 'winner'
-              : isUp
-                ? 'up'
-                : reads
-                  ? 'reads'
-                  : null;
+          let tag: Tag | null = null;
+          if (player.away) tag = 'away';
+          else if (!player.connected) tag = 'offline';
+          else if (isWinner) tag = 'winner';
+          else if (isUp) tag = 'up';
+          else if (reads) tag = 'reads';
 
           return (
             <li
               key={player.id}
-              className={cx('lane', isUp && 'is-up', isWinner && 'is-winner', !player.connected && 'is-offline')}
+              className={cx(
+                'lane',
+                isUp && 'is-up',
+                isWinner && 'is-winner',
+                !player.connected && 'is-offline',
+                player.away && 'is-away',
+              )}
               style={{ ...playerStyle(player.color), '--step': player.step } as CSSProperties}
             >
               <div className="lane-track">

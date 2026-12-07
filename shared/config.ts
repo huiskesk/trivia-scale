@@ -14,6 +14,34 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+export function isCategory(value: unknown): value is Category {
+  return (CATEGORIES as readonly unknown[]).includes(value);
+}
+
+/** The two wedges that let people choose the category instead of the wheel. */
+export const PLAYERS_CHOICE = "Player's Choice";
+export const FAMILYS_CHOICE = "Family's Choice";
+export type Wedge = Category | typeof PLAYERS_CHOICE | typeof FAMILYS_CHOICE;
+
+/**
+ * The wheel's 12 wedges, clockwise from the top: the 10 categories, with Player's Choice
+ * and Family's Choice opposite each other, so a special wedge comes up about one spin in six.
+ */
+export const WHEEL: readonly Wedge[] = [
+  'History',
+  'Geography',
+  'Science',
+  'Literature',
+  'Philosophy',
+  PLAYERS_CHOICE,
+  'Art & Music',
+  'Sports',
+  'Automotive',
+  'Technology',
+  'Entertainment',
+  FAMILYS_CHOICE,
+];
+
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
@@ -22,23 +50,36 @@ export interface Settings {
   trackLength: number;
   /** Steps climbed for a correct answer at each difficulty. */
   stepsFor: Record<Difficulty, number>;
+  /** Seconds the wheel spins after a gentle flick. The hardest flick spins 60% longer. */
+  spinSeconds: number;
+  /** Seconds the TV shows where the wheel landed before the game moves on. */
+  landedSeconds: number;
+  /** Seconds everyone else has to vote when the wheel lands on Family's Choice. */
+  voteSeconds: number;
   /** Seconds the player has to answer once the question is dealt. */
   answerSeconds: number;
   /** Seconds the reveal stays on screen before the next turn starts. */
   revealSeconds: number;
+  /** Seconds a phone can be gone from the lobby before its seat is given up. */
+  lobbyDropSeconds: number;
   minPlayers: number;
   maxPlayers: number;
 }
 
 /**
- * Starting values from "Numbers to tune" in the design doc.
+ * Starting values from "Numbers to tune" in the design doc. The track was doubled
+ * from 8 to 16 steps after the first play test, when Hard answers ended a game in 3 turns.
  * Change them here after play-testing.
  */
 export const DEFAULT_SETTINGS: Settings = {
-  trackLength: 8,
+  trackLength: 16,
   stepsFor: { easy: 1, medium: 2, hard: 3 },
+  spinSeconds: 4,
+  landedSeconds: 2,
+  voteSeconds: 15,
   answerSeconds: 30,
   revealSeconds: 7,
+  lobbyDropSeconds: 120,
   minPlayers: 2,
   maxPlayers: 6,
 };

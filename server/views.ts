@@ -1,6 +1,6 @@
 // Builds what each screen is allowed to see.
 // The question text goes only to the reader's phone, and the answer to everyone else
-// only once the turn is revealed.
+// only once the turn is revealed. How each person voted stays secret until the vote closes.
 
 import type { HostView, PhoneView, PublicView } from '../shared/types';
 import type { Game } from './game';
@@ -10,11 +10,21 @@ export function publicView(game: Game): PublicView {
   const revealed = game.phase === 'reveal' || game.phase === 'finished';
   return {
     phase: game.phase,
-    players: game.seats.map(({ id, name, color, step, connected }) => ({ id, name, color, step, connected })),
+    players: game.seats.map(({ id, name, color, step, connected, away }) => ({ id, name, color, step, connected, away })),
     turn: turn && {
       number: turn.number,
       playerId: turn.playerId,
       readerId: turn.readerId,
+      spin: turn.spin,
+      wedge: turn.wedge,
+      options: turn.options,
+      vote: turn.vote && {
+        voterIds: turn.vote.voterIds,
+        votedIds: [...turn.vote.ballots.keys()],
+        deadline: game.phase === 'vote' ? turn.vote.deadline : null,
+        tally: turn.vote.tally,
+        random: turn.vote.random,
+      },
       category: turn.category,
       difficulty: turn.difficulty,
       deadline: game.phase === 'answer' ? turn.deadline : null,
@@ -27,16 +37,18 @@ export function publicView(game: Game): PublicView {
     rules: {
       trackLength: settings.trackLength,
       stepsFor: settings.stepsFor,
+      voteSeconds: settings.voteSeconds,
       answerSeconds: settings.answerSeconds,
       minPlayers: settings.minPlayers,
       maxPlayers: settings.maxPlayers,
     },
+    canStart: game.canStart(),
     serverNow: Date.now(),
   };
 }
 
 export function hostView(game: Game, lanOrigin: string | null): HostView {
-  return { ...publicView(game), role: 'host', lanOrigin, canStart: game.canStart() };
+  return { ...publicView(game), role: 'host', lanOrigin };
 }
 
 export function phoneView(game: Game, seatId: string | null): PhoneView {
@@ -63,5 +75,6 @@ export function phoneView(game: Game, seatId: string | null): PhoneView {
       accepted: question.accepted,
       pronunciation: question.pronunciation,
     },
+    myVote: (seat && game.phase === 'vote' && turn?.vote?.ballots.get(seat.id)) || null,
   };
 }

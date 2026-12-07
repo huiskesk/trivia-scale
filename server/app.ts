@@ -9,7 +9,7 @@ import { networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
-import { DIFFICULTIES, type Settings } from '../shared/config';
+import { DIFFICULTIES, isCategory, type Settings } from '../shared/config';
 import type { ClientToServerEvents, Ruling, ServerToClientEvents } from '../shared/types';
 import { loadFamily } from './family';
 import { Game } from './game';
@@ -80,7 +80,23 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
   /** Send every screen its own view of the game. */
   function broadcast(): void {
+    forgetMissingSeats();
     for (const socket of sockets()) sendView(socket);
+  }
+
+  /** Seats can disappear (a player left, or was gone from the lobby too long): unlink their phones. */
+  function forgetMissingSeats(): void {
+    for (const [seatId, socketId] of seatSockets) {
+      if (game.seatById(seatId)) continue;
+      seatSockets.delete(seatId);
+      const holder = io.of('/').sockets.get(socketId);
+      if (holder?.data.seatId === seatId) holder.data.seatId = null;
+    }
+  }
+
+  /** The TV, or a phone that holds a seat. Either can start a game or end one. */
+  function canRunTheGame(socket: GameSocket): boolean {
+    return socket.data.role === 'host' || (socket.data.role === 'phone' && game.seatById(socket.data.seatId) !== null);
   }
 
   /** Put a phone in a seat. Any other phone holding that seat goes back to the name picker. */
@@ -171,24 +187,53 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }),
     );
 
+    // In the lobby the seat is given up. During a game the phone keeps its seat but sits out,
+    // so it can show "You left the game" with a button to rejoin.
     socket.on('leave', () =>
       safely('leave', () => {
         const seatId = socket.data.seatId;
         if (!seatId) return;
-        const outcome = game.leave(seatId);
-        if (outcome.ok) {
-          seatSockets.delete(seatId);
-          socket.data.seatId = null;
-        }
-        report(outcome);
+        report(game.leave(seatId));
+        broadcast();
+      }),
+    );
+
+    socket.on('rejoin', () =>
+      safely('rejoin', () => {
+        if (!socket.data.seatId) return;
+        report(game.rejoin(socket.data.seatId));
         broadcast();
       }),
     );
 
     socket.on('start', () =>
       safely('start', () => {
-        if (socket.data.role !== 'host') return;
+        if (!canRunTheGame(socket)) return;
         report(game.start());
+        broadcast();
+      }),
+    );
+
+    socket.on('spin', (strength) =>
+      safely('spin', () => {
+        if (!socket.data.seatId) return;
+        report(game.spin(socket.data.seatId, strength));
+        broadcast();
+      }),
+    );
+
+    socket.on('pickCategory', (category) =>
+      safely('pickCategory', () => {
+        if (!socket.data.seatId || !isCategory(category)) return;
+        report(game.pickCategory(socket.data.seatId, category));
+        broadcast();
+      }),
+    );
+
+    socket.on('vote', (category) =>
+      safely('vote', () => {
+        if (!socket.data.seatId || !isCategory(category)) return;
+        report(game.vote(socket.data.seatId, category));
         broadcast();
       }),
     );
@@ -211,7 +256,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
     socket.on('backToLobby', () =>
       safely('backToLobby', () => {
-        if (socket.data.role !== 'host') return;
+        if (!canRunTheGame(socket) || game.phase === 'lobby') return;
+        const seat = game.seatById(socket.data.seatId);
+        log(`${seat ? seat.name : 'The TV'} ended the game`);
         game.backToLobby();
         broadcast();
       }),
