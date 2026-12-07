@@ -10,6 +10,8 @@ externalPort = 80
 [deployment]
 build = ["sh", "-c", "npm install --no-audit --no-fund && npm run build"]
 run = ["npm", "run", "serve"]
+deploymentTarget = "gce"
+ignorePorts = false
 
 [nix]
 channel = "stable-25_05"
