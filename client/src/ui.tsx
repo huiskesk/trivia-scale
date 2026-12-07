@@ -1,6 +1,7 @@
 // Small pieces shared by the TV and phone screens.
 
 import { useEffect, useReducer, type CSSProperties } from 'react';
+import type { Category } from '../../shared/config';
 import type { PlayerInfo, PublicView } from '../../shared/types';
 
 /** Joins class names, skipping empty ones. */
@@ -23,6 +24,32 @@ export function Name({ player }: { player: PlayerInfo | undefined }) {
     <span className="name" style={{ color: player?.color }}>
       {player?.name ?? 'Someone'}
     </span>
+  );
+}
+
+/** An icon for each category, so it can be recognized from across the room. */
+export const CATEGORY_ICONS: Record<Category, string> = {
+  History: '🏛️',
+  Geography: '🌍',
+  Science: '🔬',
+  Literature: '📚',
+  Philosophy: '🦉',
+  'Art & Music': '🎨',
+  Sports: '🏅',
+  Automotive: '🚗',
+  Technology: '💻',
+  Entertainment: '🎬',
+};
+
+/** A category's icon and name. */
+export function CategoryName({ category }: { category: Category }) {
+  return (
+    <>
+      <span className="category-icon" aria-hidden="true">
+        {CATEGORY_ICONS[category]}
+      </span>
+      {category}
+    </>
   );
 }
 

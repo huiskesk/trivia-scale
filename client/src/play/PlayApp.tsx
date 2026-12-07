@@ -6,7 +6,7 @@ import { DIFFICULTIES, difficultyLabel, stepsLabel, type Difficulty } from '../.
 import type { HelloMessage, PhoneView, Ruling } from '../../../shared/types';
 import { forgetSeatToken, readSeatTokens, saveSeatToken } from '../seatToken';
 import { socket } from '../socket';
-import { Brand, Clock, cx, findPlayer, Name, playerStyle } from '../ui';
+import { Brand, CategoryName, Clock, cx, findPlayer, Name, playerStyle } from '../ui';
 import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
 import { NamePicker } from './NamePicker';
@@ -114,7 +114,8 @@ function PhoneStep({ view, clockOffset }: { view: PhoneView; clockOffset: number
   const isReader = turn.readerId === me.id;
   const turnLine = turn.difficulty && (
     <p className="kicker">
-      {turn.category} · {difficultyLabel(turn.difficulty)} · {stepsLabel(view.rules.stepsFor[turn.difficulty])}
+      <CategoryName category={turn.category} /> · {difficultyLabel(turn.difficulty)} ·{' '}
+      {stepsLabel(view.rules.stepsFor[turn.difficulty])}
     </p>
   );
 
@@ -123,7 +124,9 @@ function PhoneStep({ view, clockOffset }: { view: PhoneView; clockOffset: number
       if (isUp) return <ChooseDifficulty key={turn.number} view={view} />;
       return (
         <div className="center-stack">
-          <p className="kicker">Turn {turn.number} · {turn.category}</p>
+          <p className="kicker">
+            Turn {turn.number} · <CategoryName category={turn.category} />
+          </p>
           <h1>
             <Name player={player} /> is picking a difficulty.
           </h1>
@@ -246,6 +249,8 @@ function YouAreIn({ view }: { view: PhoneView }) {
 function ChooseDifficulty({ view }: { view: PhoneView }) {
   const turn = view.turn!;
   const reader = findPlayer(view, turn.readerId);
+  const myStep = findPlayer(view, view.me?.id)?.step ?? 0;
+  const { trackLength, stepsFor } = view.rules;
   const [chosen, setChosen] = useState<Difficulty | null>(null);
 
   // If nothing happened after a tap (a lost message), let the player tap again.
@@ -264,19 +269,26 @@ function ChooseDifficulty({ view }: { view: PhoneView }) {
   return (
     <div className="choose">
       <p className="kicker center">Your turn!</p>
-      <div className="category-pill">{turn.category}</div>
+      <div className="category-pill">
+        <CategoryName category={turn.category} />
+      </div>
       <h2 className="center">How hard?</h2>
-      {DIFFICULTIES.map((difficulty) => (
-        <button
-          key={difficulty}
-          className={cx('btn', 'btn-big', 'diff', `d-${difficulty}`, chosen === difficulty && 'is-chosen')}
-          disabled={chosen !== null}
-          onClick={() => choose(difficulty)}
-        >
-          {difficultyLabel(difficulty)}
-          <small>{stepsLabel(view.rules.stepsFor[difficulty])}</small>
-        </button>
-      ))}
+      {DIFFICULTIES.map((difficulty) => {
+        const landing = Math.min(trackLength, myStep + stepsFor[difficulty]);
+        return (
+          <button
+            key={difficulty}
+            className={cx('btn', 'btn-big', 'diff', `d-${difficulty}`, chosen === difficulty && 'is-chosen')}
+            disabled={chosen !== null}
+            onClick={() => choose(difficulty)}
+          >
+            {difficultyLabel(difficulty)}
+            <small>
+              {stepsLabel(stepsFor[difficulty])} · {landing === trackLength ? 'to the Top!' : `to step ${landing}`}
+            </small>
+          </button>
+        );
+      })}
       <p className="muted center">
         <Name player={reader} /> will read your question.
       </p>
@@ -309,7 +321,7 @@ function ReaderCard({ view, clockOffset }: { view: PhoneView; clockOffset: numbe
         Read this aloud to <Name player={player} />
       </p>
       <p className="reader-meta">
-        {turn.category} · {turn.difficulty && difficultyLabel(turn.difficulty)}
+        <CategoryName category={turn.category} /> · {turn.difficulty && difficultyLabel(turn.difficulty)}
       </p>
       <p className="reader-question">{card.question}</p>
       <div className="reader-answer">
