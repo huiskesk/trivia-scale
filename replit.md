@@ -1,0 +1,29 @@
+# Trivia Scale
+
+An imported TypeScript trivia game using React, Vite, Express, and Socket.IO.
+Keep the existing `client/`, `server/`, `shared/`, `data/`, and `tests/` structure.
+
+## Run on Replit
+
+- Use Node.js 26 (configured in the Replit environment).
+- Install the locked dependencies with `npm ci --no-audit --no-fund`.
+- The **Start application** workflow runs `PORT=5000 npm run dev`.
+- The server listens on `0.0.0.0:5000` and serves both the frontend and Socket.IO.
+- `/` is the landing page, `/host` is the TV screen, and `/play` is the phone screen.
+- Players should use the workspace's HTTPS preview address, not a localhost or private LAN address.
+- No API keys, external services, or database are required for the current game.
+
+## Check and build
+
+- `npm test` runs the game rules and real-server multiplayer tests.
+- `npm run typecheck` checks TypeScript.
+- `npm run build` builds the frontend into `dist/`.
+- `PORT=5000 npm run serve` serves the built frontend.
+- The current test tooling requires Node.js 22.12+, 24, or 26+.
+
+## State and content
+
+The running game is held in server memory. Restarting the server clears it.
+Questions are in `data/questions.json`; the name list is in `data/family.json`.
+The imported question bank contains placeholder content.
+Publishing is separate from running the workspace; preserve the existing deployment settings unless asked to change them.

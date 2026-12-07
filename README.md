@@ -26,7 +26,7 @@ When new code is merged into `main` on GitHub:
 
 ## Run it on your own computer
 
-You need [Node.js](https://nodejs.org) 20 or newer.
+You need [Node.js](https://nodejs.org) 22.12+, 24, or 26+ (26 is used in this Replit workspace).
 
 ```bash
 npm start
