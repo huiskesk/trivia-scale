@@ -3,13 +3,13 @@ import { CATEGORIES, DIFFICULTIES } from '../shared/config';
 import { validateQuestions } from '../server/questions';
 import { questions } from './helpers';
 
-describe('the placeholder question file', () => {
-  it('has 60 questions: 2 for every category and difficulty', () => {
-    expect(questions).toHaveLength(60);
+describe('the question file', () => {
+  it('has 300 questions: 10 for every category and difficulty', () => {
+    expect(questions).toHaveLength(300);
     for (const category of CATEGORIES) {
       for (const difficulty of DIFFICULTIES) {
         const matching = questions.filter((q) => q.category === category && q.difficulty === difficulty);
-        expect(matching, `${category} / ${difficulty}`).toHaveLength(2);
+        expect(matching, `${category} / ${difficulty}`).toHaveLength(10);
       }
     }
   });
@@ -22,8 +22,14 @@ describe('the placeholder question file', () => {
       expect(q.era, q.id).not.toBe('');
       expect(q.question, q.id).not.toBe('');
       expect(q.answer, q.id).not.toBe('');
-      expect(q.status).toBe('placeholder');
+      expect(q.source === '' || q.source.startsWith('http'), q.id).toBe(true);
+      expect(q.status).toBe('unreviewed');
     }
+  });
+
+  it('never repeats an answer', () => {
+    const answers = questions.map((q) => q.answer.toLowerCase());
+    expect(new Set(answers).size).toBe(answers.length);
   });
 });
 

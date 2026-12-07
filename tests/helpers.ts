@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import { vi } from 'vitest';
+import type { Category, Difficulty, Settings } from '../shared/config';
 import { Game } from '../server/game';
 import { loadQuestions } from '../server/questions';
 
@@ -17,20 +19,65 @@ export function seededRandom(seed = 1): () => number {
   };
 }
 
-export function newGame(seed = 1, family = ['Kevin', 'Ann', 'Ben']): Game {
-  return new Game({ questions, family, random: seededRandom(seed) });
+export function newGame(seed = 1, family = ['Kevin', 'Ann', 'Ben'], settings: Partial<Settings> = {}): Game {
+  return new Game({ questions, family, random: seededRandom(seed), settings });
 }
 
-/** A game that has started with these players. */
-export function startedGame(names: string[], seed = 1): Game {
-  const game = newGame(seed);
+/** A game that has started with these players, each with their phone connected. */
+export function startedGame(names: string[], seed = 1, settings: Partial<Settings> = {}): Game {
+  const game = newGame(seed, undefined, settings);
   for (const name of names) {
     const joined = game.join(name);
     if (!joined.ok) throw new Error(`Could not join ${name}: ${joined.reason}`);
+    game.setConnected(joined.seat.id, true);
   }
   const started = game.start();
   if (!started.ok) throw new Error(started.error);
   return game;
+}
+
+// The helpers below drive a game whose clock is faked with vi.useFakeTimers().
+
+/** The player who is up flicks the wheel, and it lands. */
+export function spinWheel(game: Game, strength = 0.5): void {
+  const turn = game.turn!;
+  const spun = game.spin(turn.playerId, strength);
+  if (!spun.ok) throw new Error(spun.error);
+  vi.advanceTimersByTime(turn.spin!.duration + game.settings.landedSeconds * 1000);
+}
+
+/** Spins, and settles Player's Choice or Family's Choice with the first category offered. */
+export function spinToCategory(game: Game): Category {
+  spinWheel(game);
+  const turn = game.turn!;
+  if (game.phase === 'choose') game.pickCategory(turn.playerId, turn.options[0]);
+  if (game.phase === 'vote') for (const voterId of turn.vote!.voterIds) game.vote(voterId, turn.options[0]);
+  if (game.phase !== 'difficulty') throw new Error(`Expected to pick a difficulty, not ${game.phase}`);
+  return turn.category!;
+}
+
+/** Plays the current turn: spin, pick a difficulty, the reader rules, the reveal runs out. */
+export function playTurn(game: Game, difficulty: Difficulty, ruling: 'correct' | 'wrong'): void {
+  const turn = game.turn!;
+  spinToCategory(game);
+  if (!game.chooseDifficulty(turn.playerId, difficulty).ok) throw new Error('Could not pick a difficulty');
+  if (!game.rule(turn.readerId, ruling).ok) throw new Error('Could not rule');
+  vi.advanceTimersByTime(game.settings.revealSeconds * 1000);
+}
+
+/** Plays turns until the wheel lands on `wedge`, then stops there. */
+export function playUntilWedge(game: Game, wedge: string, maxTurns = 200): void {
+  for (let i = 0; i < maxTurns; i++) {
+    spinWheel(game);
+    if (game.turn!.wedge === wedge) return;
+    const turn = game.turn!;
+    if (game.phase === 'choose') game.pickCategory(turn.playerId, turn.options[0]);
+    if (game.phase === 'vote') for (const voterId of turn.vote!.voterIds) game.vote(voterId, turn.options[0]);
+    game.chooseDifficulty(turn.playerId, 'easy');
+    game.rule(turn.readerId, 'wrong');
+    vi.advanceTimersByTime(game.settings.revealSeconds * 1000);
+  }
+  throw new Error(`The wheel never landed on ${wedge}`);
 }
 
 /** Waits until check() is true, polling every 10 ms. */

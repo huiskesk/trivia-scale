@@ -1,5 +1,6 @@
-// The first phone screen: pick your name from the family list.
-// The only typing in the game is "Not on the list? Add your name".
+// The first phone screen: type your name and tap Join. The phone remembers the name for next time.
+// Names already playing, and the family list, can be tapped instead. During a game only the
+// seated names are shown, so a player whose phone dropped can tap theirs to get back in.
 
 import { useState, type FormEvent } from 'react';
 import type { JoinResult, NameChoice, PhoneView } from '../../../shared/types';
@@ -11,14 +12,31 @@ const JOIN_PROBLEMS: Record<Exclude<JoinResult, { ok: true }>['reason'], string>
   confirm: '',
   closed: 'A game is under way. You can join the next one.',
   full: 'The game is full. Share a phone with someone and play as a team.',
-  'bad-name': 'Please type a name.',
+  'bad-name': 'Please type your name.',
 };
+
+const NAME_KEY = 'trivia-scale-name';
+
+function readLastName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveLastName(name: string): void {
+  try {
+    localStorage.setItem(NAME_KEY, name.trim());
+  } catch {
+    // Without storage the name just isn't filled in next time.
+  }
+}
 
 export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (message: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [confirmName, setConfirmName] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [typedName, setTypedName] = useState('');
+  const [typedName, setTypedName] = useState(readLastName);
   const inGame = view.phase !== 'lobby';
 
   const pick = (name: string, force = false) => {
@@ -27,7 +45,10 @@ export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (m
     socket.timeout(8000).emit('join', { name, force }, (error: Error | null, result?: JoinResult) => {
       setBusy(false);
       if (error || !result) return onMessage('The game server did not answer. Try again.');
-      if (result.ok) return setConfirmName(null);
+      if (result.ok) {
+        saveLastName(name);
+        return setConfirmName(null);
+      }
       if (result.reason === 'confirm') return setConfirmName(name);
       onMessage(JOIN_PROBLEMS[result.reason]);
     });
@@ -55,52 +76,73 @@ export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (m
     );
   }
 
+  // In the lobby, names someone else is playing as can't be tapped by mistake.
+  const tappable = view.names.filter((choice) => inGame || choice.status !== 'online');
+  const nameButtons = tappable.length > 0 && (
+    <div className="name-grid">
+      {tappable.map((choice: NameChoice) => (
+        <button
+          key={choice.name}
+          className={cx('name-button', `is-${choice.status}`)}
+          disabled={busy || (choice.status === 'free' && !view.canJoin)}
+          onClick={() => pick(choice.name)}
+        >
+          {choice.name}
+          {choice.status === 'online' && <small>playing</small>}
+          {choice.status === 'offline' && <small>tap to rejoin</small>}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (inGame) {
+    return (
+      <div className="picker phone-body">
+        <p className="center">
+          <Brand />
+        </p>
+        <h1 className="center">Who are you?</h1>
+        <p className="muted center">A game is under way. Tap your name to get back in.</p>
+        {nameButtons}
+        <p className="muted center">New players can join the next game.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="picker phone-body">
       <p className="center">
         <Brand />
       </p>
-      <h1 className="center">Who are you?</h1>
-      {inGame && <p className="muted center">A game is under way. Pick your name to get back in.</p>}
-
-      <div className="name-grid">
-        {view.names.map((choice: NameChoice) => (
-          <button
-            key={choice.name}
-            className={cx('name-button', `is-${choice.status}`)}
-            disabled={busy || (choice.status === 'free' && !view.canJoin)}
-            onClick={() => pick(choice.name)}
-          >
-            {choice.name}
-            {choice.status === 'online' && <small>playing</small>}
-            {choice.status === 'offline' && <small>tap to rejoin</small>}
-          </button>
-        ))}
-      </div>
-
-      {view.canJoin &&
-        (adding ? (
-          <form className="add-name" onSubmit={submitTypedName}>
+      {view.canJoin ? (
+        <>
+          <h1 className="center">What's your name?</h1>
+          <form className="name-form" onSubmit={submitTypedName}>
             <input
-              autoFocus
               value={typedName}
               maxLength={16}
-              placeholder="Your name"
+              placeholder="Type your name"
               aria-label="Your name"
+              autoComplete="given-name"
+              autoCapitalize="words"
+              enterKeyHint="go"
               onChange={(event) => setTypedName(event.target.value)}
             />
-            <button className="btn btn-primary" disabled={busy || !typedName.trim()}>
-              Join
+            <button className="btn btn-primary btn-big" disabled={busy || !typedName.trim()}>
+              Join the game
             </button>
           </form>
-        ) : (
-          <button className="link-button" onClick={() => setAdding(true)}>
-            Not on the list? Add your name
-          </button>
-        ))}
-      {!inGame && !view.canJoin && (
-        <p className="muted center">The game is full ({view.rules.maxPlayers} players). Share a phone and play as a team.</p>
+          {nameButtons && <p className="muted center">Or tap your name:</p>}
+        </>
+      ) : (
+        <>
+          <h1 className="center">The game is full</h1>
+          <p className="muted center">
+            {view.rules.maxPlayers} players have joined. Share a phone with someone and play as a team.
+          </p>
+        </>
       )}
+      {nameButtons}
     </div>
   );
 }
