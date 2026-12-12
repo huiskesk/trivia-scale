@@ -1,15 +1,27 @@
-// Loads the family list: the names phones pick from when they join.
+// Loads data/family.json: the names phones can tap instead of typing, and the reviewer.
 
 import { readFileSync } from 'node:fs';
 
-export function loadFamily(file: string): string[] {
+export interface Family {
+  names: string[];
+  /**
+   * The player who reviews the questions (Kevin). His own turns draw only from the reserved
+   * questions, which are hidden from him, so he can still play. Null if nobody reviews.
+   */
+  reviewer: string | null;
+}
+
+export function loadFamily(file: string): Family {
   try {
     const data: unknown = JSON.parse(readFileSync(file, 'utf8'));
     const list = Array.isArray(data) ? data : (data as { names?: unknown })?.names;
-    if (!Array.isArray(list)) return [];
-    return list.filter((name): name is string => typeof name === 'string' && name.trim() !== '').map((n) => n.trim());
+    const names = Array.isArray(list)
+      ? list.filter((name): name is string => typeof name === 'string' && name.trim() !== '').map((n) => n.trim())
+      : [];
+    const reviewer = (data as { reviewer?: unknown })?.reviewer;
+    return { names, reviewer: typeof reviewer === 'string' && reviewer.trim() !== '' ? reviewer.trim() : null };
   } catch (error) {
     console.warn(`Could not read the family list from ${file}: ${(error as Error).message}`);
-    return [];
+    return { names: [], reviewer: null };
   }
 }

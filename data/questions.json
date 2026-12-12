@@ -49,7 +49,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "hist-e-0005",
@@ -62,7 +63,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "hist-e-0006",
@@ -75,7 +77,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "hist-e-0007",
@@ -244,7 +247,8 @@
     "pronunciation": "Khrushchev: KROOSH-chof",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "hist-m-0010",
@@ -257,7 +261,8 @@
     "pronunciation": "Lech Walesa: lekh vah-WEN-sah; Solidarność: so-lee-DAR-noshch",
     "source": "https://www.britannica.com/topic/Solidarity",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "hist-h-0001",
@@ -309,7 +314,8 @@
     "pronunciation": "Mansa Musa: MAHN-sah MOO-sah",
     "source": "https://www.britannica.com/biography/Musa-I-of-Mali",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "hist-h-0005",
@@ -348,7 +354,8 @@
     "pronunciation": "Māori: MAH-oh-ree; Waitangi: why-TAHNG-ee",
     "source": "https://teara.govt.nz/en/te-tiriti-o-waitangi-the-treaty-of-waitangi",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "hist-h-0008",
@@ -387,7 +394,8 @@
     "pronunciation": "",
     "source": "https://history.navy.mil/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1944/overlord.html",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "geo-e-0001",
@@ -504,7 +512,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "geo-e-0010",
@@ -517,7 +526,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "geo-m-0001",
@@ -608,7 +618,8 @@
     "pronunciation": "Lesotho: leh-SOO-too",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "geo-m-0008",
@@ -621,7 +632,8 @@
     "pronunciation": "Hormuz: hor-MOOZ",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "geo-m-0009",
@@ -647,7 +659,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "geo-h-0001",
@@ -660,7 +673,8 @@
     "pronunciation": "Bab-el-Mandeb: bab-el-MAN-deb",
     "source": "https://www.britannica.com/place/Bab-El-Mandeb-Strait",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "geo-h-0002",
@@ -699,7 +713,8 @@
     "pronunciation": "Aconcagua: ah-kon-KAH-gwah",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "geo-h-0005",
@@ -816,7 +831,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sci-e-0004",
@@ -829,7 +845,8 @@
     "pronunciation": "mitochondria: my-toh-KON-dree-uh",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sci-e-0005",
@@ -855,7 +872,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sci-e-0007",
@@ -920,7 +938,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sci-m-0002",
@@ -946,7 +965,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sci-m-0004",
@@ -1076,7 +1096,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sci-h-0004",
@@ -1089,7 +1110,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sci-h-0005",
@@ -1102,7 +1124,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sci-h-0006",
@@ -1219,7 +1242,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "lit-e-0005",
@@ -1284,7 +1308,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "lit-e-0010",
@@ -1323,7 +1348,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "lit-m-0003",
@@ -1362,7 +1388,8 @@
     "pronunciation": "Ibsen: IB-sun",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "lit-m-0006",
@@ -1414,7 +1441,8 @@
     "pronunciation": "Gilead: GIL-ee-ud",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "lit-m-0010",
@@ -1440,7 +1468,8 @@
     "pronunciation": "Voltaire: vohl-TAIR. Candide: kahn-DEED. Pangloss: PAN-gloss",
     "source": "https://gutenberg.org/files/19942/19942-h/19942-h.htm",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "lit-h-0002",
@@ -1505,7 +1534,8 @@
     "pronunciation": "Yeats: YATES",
     "source": "https://www.britannica.com/topic/The-Second-Coming-poem-by-Yeats",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "lit-h-0007",
@@ -1583,7 +1613,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "phil-e-0003",
@@ -1622,7 +1653,8 @@
     "pronunciation": "Niccolò Machiavelli: nee-koh-LOH mak-ee-uh-VEL-ee",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "phil-e-0006",
@@ -1674,7 +1706,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "phil-e-0010",
@@ -1700,7 +1733,8 @@
     "pronunciation": "Leviathan: luh-VY-uh-thun",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "phil-m-0002",
@@ -1817,7 +1851,8 @@
     "pronunciation": "Wollstonecraft: WOOL-stun-kraft",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "phil-h-0001",
@@ -1882,7 +1917,8 @@
     "pronunciation": "Arendt: AH-rent. Eichmann: IKE-mahn",
     "source": "https://www.neh.gov/humanities/2014/marchapril/feature/the-trial-hannah-arendt",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "phil-h-0006",
@@ -1921,7 +1957,8 @@
     "pronunciation": "",
     "source": "https://plato.stanford.edu/entries/induction-problem/",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "phil-h-0009",
@@ -1947,7 +1984,8 @@
     "pronunciation": "solipsism: SOL-ip-siz-um",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "art-e-0001",
@@ -1986,7 +2024,8 @@
     "pronunciation": "Guernica: gair-NEE-kah",
     "source": "https://www.britannica.com/topic/Guernica-by-Picasso",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "art-e-0004",
@@ -2064,7 +2103,8 @@
     "pronunciation": "",
     "source": "https://www.britannica.com/summary/Louis-Armstrong",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "art-e-0010",
@@ -2090,7 +2130,8 @@
     "pronunciation": "",
     "source": "https://www.mauritshuis.nl/en/our-collection/artworks/670-girl-with-a-pearl-earring",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "art-m-0002",
@@ -2103,7 +2144,8 @@
     "pronunciation": "Botticelli: bot-ih-CHEL-ee",
     "source": "https://uffizi.it/en/artworks/birth-of-venus",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "art-m-0003",
@@ -2142,7 +2184,8 @@
     "pronunciation": "Gaudí: gow-DEE; Sagrada Família: sah-GRAH-dah fah-MEE-lee-ah",
     "source": "https://sagradafamilia.org/en/antoni-gaudi",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "art-m-0006",
@@ -2285,7 +2328,8 @@
     "pronunciation": "",
     "source": "https://www.history.com/this-day-in-history/handels-messiah-premieres-in-dublin",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "art-h-0007",
@@ -2324,7 +2368,8 @@
     "pronunciation": "Leipzig: LIPE-sig",
     "source": "https://en.wikipedia.org/wiki/Thomaskantor",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "art-h-0010",
@@ -2402,7 +2447,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sport-e-0006",
@@ -2428,7 +2474,8 @@
     "pronunciation": "Pelé: peh-LAY",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sport-e-0008",
@@ -2467,7 +2514,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sport-m-0001",
@@ -2519,7 +2567,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sport-m-0005",
@@ -2571,7 +2620,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sport-m-0009",
@@ -2610,7 +2660,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sport-h-0002",
@@ -2714,7 +2765,8 @@
     "pronunciation": "",
     "source": "https://www.olympedia.org/editions/59/sports/GLF",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "sport-h-0010",
@@ -2727,7 +2779,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "auto-e-0001",
@@ -2805,7 +2858,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "auto-e-0007",
@@ -2857,7 +2911,8 @@
     "pronunciation": "",
     "source": "https://en.wikipedia.org/wiki/Daytona_500",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "auto-m-0001",
@@ -2883,7 +2938,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "auto-m-0003",
@@ -2974,7 +3030,8 @@
     "pronunciation": "",
     "source": "https://global.nissannews.com/en/releases/101228-01-e",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "auto-m-0010",
@@ -2987,7 +3044,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "auto-h-0001",
@@ -3000,7 +3058,8 @@
     "pronunciation": "Ettore: ET-toh-reh; Bugatti: boo-GAH-tee",
     "source": "https://en.wikipedia.org/wiki/Ettore_Bugatti",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "auto-h-0002",
@@ -3117,7 +3176,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-e-0001",
@@ -3182,7 +3242,8 @@
     "pronunciation": "",
     "source": "https://en.wikipedia.org/wiki/Game_Boy",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-e-0006",
@@ -3221,7 +3282,8 @@
     "pronunciation": "Satoshi Nakamoto: sah-TOH-shee nah-kah-MOH-toh",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-e-0009",
@@ -3234,7 +3296,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-e-0010",
@@ -3260,7 +3323,8 @@
     "pronunciation": "Alessandro Volta: ah-leh-SAHN-droh VOHL-tah",
     "source": "https://nationalmaglab.org/magnet-academy/history-of-electricity-magnetism/museum/voltaic-pile-1800/",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-m-0002",
@@ -3299,7 +3363,8 @@
     "pronunciation": "",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-m-0005",
@@ -3390,7 +3455,8 @@
     "pronunciation": "Jacquard: JAK-ard (French: zhah-KAR)",
     "source": "https://history.computer.org/pioneers/jacquard.html",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-h-0002",
@@ -3416,7 +3482,8 @@
     "pronunciation": "ENIAC: EN-ee-ak",
     "source": "",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-h-0004",
@@ -3429,7 +3496,8 @@
     "pronunciation": "",
     "source": "https://www.britannica.com/technology/FORTRAN",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "tech-h-0005",
@@ -3559,7 +3627,8 @@
     "pronunciation": "",
     "source": "https://eurovision.tv/story/milestone-moments-1974-the-arrival-of-abba",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "ent-e-0005",
@@ -3585,7 +3654,8 @@
     "pronunciation": "",
     "source": "https://www.britannica.com/topic/The-X-Files",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "ent-e-0007",
@@ -3650,7 +3720,8 @@
     "pronunciation": "",
     "source": "https://www.britannica.com/topic/Citizen-Kane",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "ent-m-0002",
@@ -3715,7 +3786,8 @@
     "pronunciation": "",
     "source": "https://www.britannica.com/event/Live-Aid",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "ent-m-0007",
@@ -3754,7 +3826,8 @@
     "pronunciation": "",
     "source": "https://www.pbs.org/newshour/arts/parasite-becomes-first-non-english-language-film-to-win-best-picture-oscar",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "ent-m-0010",
@@ -3806,7 +3879,8 @@
     "pronunciation": "",
     "source": "https://www.britannica.com/biography/Anthony-Perkins",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   },
   {
     "id": "ent-h-0004",
@@ -3897,6 +3971,7 @@
     "pronunciation": "Yeoh: YOH",
     "source": "https://www.npr.org/2023/03/12/1158764789/michelle-yeoh-best-actress-oscar-everything-everywhere-all-at-once",
     "reviewed_by": "",
-    "status": "unreviewed"
+    "status": "unreviewed",
+    "reserved": true
   }
 ]

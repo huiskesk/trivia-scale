@@ -17,12 +17,18 @@ export interface Question {
   source: string;
   reviewed_by: string;
   status: string;
+  /**
+   * Held back from the reviewer (Kevin) so he can still play: his own turns draw only from these,
+   * and everyone else's turns never do.
+   */
+  reserved: boolean;
 }
 
 /**
  * The steps of a game.
  * lobby → spin → spinning → (choose or vote) → difficulty → answer → (ruling) → reveal → next player's spin … → finished
- * - spin: waiting for the player who is up to flick the wheel on their phone.
+ * - spin: waiting for the player who is up to flick the wheel on their phone, or to challenge instead.
+ *   A challenge skips the wheel and the difficulty pick and goes straight to the answer.
  * - spinning: the wheel is turning, then shows where it landed.
  * - choose: the wheel landed on Player's Choice, so the player picks the category.
  * - vote: the wheel landed on Family's Choice, so everyone else votes on it.
@@ -43,11 +49,27 @@ export type Phase =
 /** What the reader can tap: Correct, Not quite, or Skip (a bad question). */
 export type Ruling = 'correct' | 'wrong' | 'skip';
 
+/** One block in a player's tower: a right answer. Harder questions make bigger blocks. */
+export interface Block {
+  id: string;
+  category: Category;
+  difficulty: Difficulty;
+  /** How many steps it adds to the tower: 1, 2 or 3. */
+  size: number;
+  /** The id of the player it was won from in a challenge, or null if it was earned on a normal turn. */
+  wonFrom: string | null;
+}
+
 export interface PlayerInfo {
   id: string;
   name: string;
   color: string;
+  /** How tall the tower is: the sizes of its blocks added up. */
   step: number;
+  /** The tower, from the bottom block up. */
+  blocks: Block[];
+  /** Challenges this player can still make in this game. */
+  challengesLeft: number;
   connected: boolean;
   /** True while the player sits out a game they left: their turns are skipped until they rejoin. */
   away: boolean;
@@ -83,10 +105,25 @@ export interface VoteInfo {
   random: boolean;
 }
 
+/** A challenge: instead of spinning, the player who is up tries to win a block from a taller tower. */
+export interface ChallengeInfo {
+  /** The player whose block is at stake. */
+  targetId: string;
+  /** The block at stake. The question matches its category and difficulty. */
+  block: Block;
+  /** The target's tower height before and after, once the challenge is settled. */
+  targetFromStep: number | null;
+  targetToStep: number | null;
+}
+
 export interface TurnInfo {
   number: number;
   playerId: string;
   readerId: string;
+  /** Set when the player challenged instead of spinning. */
+  challenge: ChallengeInfo | null;
+  /** The block the player won this turn, once it is revealed: a new block, or the one taken in a challenge. */
+  block: Block | null;
   spin: SpinInfo | null;
   /** Where the wheel landed, once it has. */
   wedge: Wedge | null;
@@ -108,6 +145,7 @@ export interface TurnInfo {
 export interface Rules {
   trackLength: number;
   stepsFor: Record<Difficulty, number>;
+  challengesPerGame: number;
   voteSeconds: number;
   answerSeconds: number;
   minPlayers: number;
@@ -181,6 +219,8 @@ export interface ClientToServerEvents {
   start: () => void;
   /** Flick strength from -1 to 1. The sign is the direction: negative spins counterclockwise. */
   spin: (strength: number) => void;
+  /** Instead of spinning: try to win this block from that player's tower. */
+  challenge: (message: { targetId: string; blockId: string }) => void;
   pickCategory: (category: Category) => void;
   vote: (category: Category) => void;
   chooseDifficulty: (difficulty: Difficulty) => void;

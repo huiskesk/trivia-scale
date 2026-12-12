@@ -57,7 +57,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const io: GameServer = new Server(httpServer);
   let lanOrigin: string | null = null;
 
-  const game = new Game({ questions, family, settings: options.settings, log, onChange: () => broadcast() });
+  const game = new Game({
+    questions,
+    family: family.names,
+    reviewer: family.reviewer,
+    settings: options.settings,
+    log,
+    onChange: () => broadcast(),
+  });
 
   app.get('/healthz', (_req, res) => {
     res.type('text').send('ok');
@@ -218,6 +225,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       safely('spin', () => {
         if (!socket.data.seatId) return;
         report(game.spin(socket.data.seatId, strength));
+        broadcast();
+      }),
+    );
+
+    socket.on('challenge', (message) =>
+      safely('challenge', () => {
+        if (!socket.data.seatId || typeof message !== 'object' || message === null) return;
+        report(game.challenge(socket.data.seatId, message.targetId, message.blockId));
         broadcast();
       }),
     );

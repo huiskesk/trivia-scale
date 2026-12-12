@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAMILYS_CHOICE } from '../shared/config';
 import { hostView, phoneView } from '../server/views';
-import { playUntilWedge, spinToCategory, startedGame } from './helpers';
+import { giveTower, playUntilWedge, spinToCategory, startedGame } from './helpers';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -55,6 +55,35 @@ describe('what each screen can see', () => {
     game.vote(third, options[5]);
     expect(hostView(game, null).turn!.vote!.tally).toEqual({ [options[2]]: 2, [options[5]]: 1 });
     expect(phoneView(game, first).myVote).toBeNull();
+  });
+
+  it("shows every screen the towers and the challenge, but the challenge question only to its reader", () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const { playerId } = game.turn!;
+    const defender = game.seats.find((seat) => seat.id === game.turn!.readerId)!;
+    const [block] = giveTower(game, defender.id, [['Sports', 'hard']]);
+
+    const before = hostView(game, null);
+    expect(before.players.find((player) => player.id === defender.id)).toMatchObject({ step: 3, blocks: [block], challengesLeft: 3 });
+    expect(before.rules.challengesPerGame).toBe(3);
+    expect(before.turn).toMatchObject({ challenge: null, block: null });
+
+    game.challenge(playerId, defender.id, block.id);
+    const readerId = game.turn!.readerId;
+    const question = game.turn!.question!;
+    for (const seat of game.seats) {
+      const view = phoneView(game, seat.id);
+      expect(view.turn!.challenge).toMatchObject({ targetId: defender.id, block });
+      expect(view.card?.question ?? null, seat.name).toBe(seat.id === readerId ? question.question : null);
+      expect(JSON.stringify(view).includes(question.answer), seat.name).toBe(seat.id === readerId);
+    }
+    expect(JSON.stringify(hostView(game, null))).not.toContain(question.answer);
+
+    game.rule(readerId, 'correct');
+    const after = hostView(game, null);
+    expect(after.turn).toMatchObject({ block: { ...block, wonFrom: defender.id }, answer: question.answer });
+    expect(after.turn!.challenge).toMatchObject({ targetFromStep: 3, targetToStep: 0 });
+    expect(after.players.find((player) => player.id === playerId)).toMatchObject({ step: 3, challengesLeft: 2 });
   });
 
   it('shows the name picker to a phone without a seat', () => {

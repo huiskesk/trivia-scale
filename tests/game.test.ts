@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, DIFFICULTIES, FAMILYS_CHOICE, PLAYERS_CHOICE, WHEEL, type Category } from '../shared/config';
-import { newGame, playTurn, playUntilWedge, questions, spinToCategory, spinWheel, startedGame } from './helpers';
+import {
+  giveTower,
+  newGame,
+  playTurn,
+  playUntilWedge,
+  questions,
+  spinToCategory,
+  spinWheel,
+  startedGame,
+} from './helpers';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -412,20 +421,21 @@ describe('leaving a game', () => {
 });
 
 describe('the end of a game', () => {
-  it('ends when a player reaches the top step, without going past it', () => {
+  it('ends when a tower reaches the top, and lets the last block stick out above it', () => {
     const game = startedGame(['Kevin', 'Ann']);
     const leader = game.seatById(game.turn!.playerId)!;
     for (let i = 0; i < 5; i++) {
-      playTurn(game, 'hard', 'correct'); // the leader climbs 3 steps a turn
+      playTurn(game, 'hard', 'correct'); // the leader's tower grows 3 steps a turn
       playTurn(game, 'easy', 'wrong');
     }
     expect(leader.step).toBe(15);
     const turn = game.turn!;
     spinToCategory(game);
     game.chooseDifficulty(turn.playerId, 'hard');
-    game.rule(turn.readerId, 'correct'); // 15 + 3 would be 18: capped at 16
-    expect(leader.step).toBe(16);
-    expect(game.turn!.toStep).toBe(16);
+    game.rule(turn.readerId, 'correct'); // 15 + 3: the tower reaches 18, past the top at 16
+    expect(leader.step).toBe(18);
+    expect(leader.blocks).toHaveLength(6);
+    expect(game.turn!.toStep).toBe(18);
     expect(game.phase).toBe('reveal');
     vi.advanceTimersByTime(7_000);
     expect(game.phase).toBe('finished');
@@ -440,9 +450,189 @@ describe('the end of a game', () => {
     expect(game.phase).toBe('lobby');
     expect(game.turn).toBeNull();
     expect(game.seats).toHaveLength(3);
-    expect(game.seats.every((seat) => seat.step === 0)).toBe(true);
+    expect(game.seats.every((seat) => seat.step === 0 && seat.blocks.length === 0)).toBe(true);
+    expect(game.seats.every((seat) => seat.challengesLeft === 3)).toBe(true);
     vi.advanceTimersByTime(60_000); // no timer left running from the old game
     expect(game.phase).toBe('lobby');
     expect(game.start().ok).toBe(true);
+  });
+});
+
+describe('towers', () => {
+  it('adds a block for each right answer, in the category asked, bigger for harder questions', () => {
+    const game = startedGame(['Kevin', 'Ann']);
+    const player = game.seatById(game.turn!.playerId)!;
+    const other = game.seats.find((seat) => seat !== player)!;
+    const turn = game.turn!;
+    spinToCategory(game);
+    game.chooseDifficulty(player.id, 'medium');
+    const asked = game.turn!.question!.category;
+    game.rule(turn.readerId, 'correct');
+    expect(player.blocks).toEqual([{ id: expect.any(String), category: asked, difficulty: 'medium', size: 2, wonFrom: null }]);
+    expect(game.turn!.block).toEqual(player.blocks[0]);
+    expect(player.step).toBe(2);
+    vi.advanceTimersByTime(7_000);
+
+    playTurn(game, 'easy', 'wrong'); // a wrong answer adds nothing
+    expect(other.blocks).toHaveLength(0);
+    playTurn(game, 'hard', 'correct');
+    expect(player.blocks.map((block) => block.size)).toEqual([2, 3]);
+    expect(player.step).toBe(5);
+  });
+});
+
+describe('challenges', () => {
+  /** A three-player game: who is up, who would normally read for them, and the third player. */
+  function threePlayers() {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const up = game.seatById(game.turn!.playerId)!;
+    const reader = game.seatById(game.turn!.readerId)!;
+    const third = game.seats.find((seat) => seat !== up && seat !== reader)!;
+    return { game, up, reader, third };
+  }
+
+  it('gives every player 3 challenges a game', () => {
+    const { game } = threePlayers();
+    expect(game.seats.every((seat) => seat.challengesLeft === 3)).toBe(true);
+  });
+
+  it("wins the block with a right answer: it moves to the top of the challenger's tower and the blocks above it drop", () => {
+    const { game, up, reader, third } = threePlayers();
+    // The usual reader has the taller tower, with a Hard Sports block at the bottom.
+    const [sports, history] = giveTower(game, reader.id, [
+      ['Sports', 'hard'],
+      ['History', 'easy'],
+    ]);
+    giveTower(game, up.id, [['Science', 'easy']]);
+
+    expect(game.challenge(up.id, reader.id, sports.id)).toEqual({ ok: true });
+    const turn = game.turn!;
+    expect(game.phase).toBe('answer');
+    expect(turn.challenge).toMatchObject({ targetId: reader.id, block: sports });
+    expect(turn.question).toMatchObject({ category: 'Sports', difficulty: 'hard' });
+    // The player whose block is at stake doesn't read: the next player back does.
+    expect(turn.readerId).toBe(third.id);
+    expect(up.challengesLeft).toBe(2);
+
+    expect(game.rule(third.id, 'correct').ok).toBe(true);
+    expect(up.blocks[1]).toEqual({ ...sports, wonFrom: reader.id });
+    expect(up.step).toBe(4);
+    expect(reader.blocks).toEqual([history]);
+    expect(reader.step).toBe(1);
+    expect(turn.block).toEqual(up.blocks[1]);
+    expect(turn).toMatchObject({ fromStep: 1, toStep: 4, result: 'correct' });
+    expect(turn.challenge).toMatchObject({ targetFromStep: 4, targetToStep: 1 });
+    expect(up.lastCategory).toBe('Sports');
+  });
+
+  it('ends the turn after a wrong answer, leaving the block where it was, and uses up the challenge', () => {
+    const { game, up, reader, third } = threePlayers();
+    const [sports] = giveTower(game, reader.id, [['Sports', 'hard']]);
+    game.challenge(up.id, reader.id, sports.id);
+    game.rule(third.id, 'wrong');
+    expect(up.blocks).toHaveLength(0);
+    expect(reader.blocks).toEqual([sports]);
+    expect(up.challengesLeft).toBe(2);
+    vi.advanceTimersByTime(7_000);
+    expect(game.phase).toBe('spin');
+    expect(game.turn!.playerId).not.toBe(up.id);
+  });
+
+  it('only lets a player challenge a taller tower, at the start of their own turn, while they have challenges left', () => {
+    const { game, up, reader, third } = threePlayers();
+    const [sports] = giveTower(game, reader.id, [['Sports', 'hard']]);
+    const [geography] = giveTower(game, third.id, [['Geography', 'easy']]);
+    const [science] = giveTower(game, up.id, [['Science', 'easy']]);
+
+    expect(game.challenge(reader.id, third.id, geography.id).ok).toBe(false); // not their turn
+    expect(game.challenge(up.id, third.id, geography.id).ok).toBe(false); // not taller: 1 against 1
+    expect(game.challenge(up.id, up.id, science.id).ok).toBe(false); // their own tower
+    expect(game.challenge(up.id, reader.id, geography.id).ok).toBe(false); // that block is in another tower
+    expect(game.challenge(up.id, 'nobody', sports.id).ok).toBe(false);
+    up.challengesLeft = 0;
+    expect(game.challenge(up.id, reader.id, sports.id).ok).toBe(false); // none left
+    up.challengesLeft = 3;
+    spinWheel(game);
+    expect(game.challenge(up.id, reader.id, sports.id).ok).toBe(false); // too late: the wheel has spun
+    expect(up.challengesLeft).toBe(3);
+  });
+
+  it('does not let anyone challenge a player who has left the game', () => {
+    const { game, up, third } = threePlayers();
+    const [sports] = giveTower(game, third.id, [['Sports', 'hard']]);
+    game.leave(third.id);
+    expect(game.challenge(up.id, third.id, sports.id).ok).toBe(false);
+  });
+
+  it('lets the player whose block is at stake read in a two-player game, since nobody else can', () => {
+    const game = startedGame(['Kevin', 'Ann']);
+    const up = game.seatById(game.turn!.playerId)!;
+    const other = game.seats.find((seat) => seat !== up)!;
+    const [block] = giveTower(game, other.id, [['Literature', 'medium']]);
+    expect(game.challenge(up.id, other.id, block.id).ok).toBe(true);
+    expect(game.turn!.readerId).toBe(other.id);
+  });
+
+  it('finds another reader, never the defender, if the reader leaves in the middle of a challenge', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben', 'Cy']);
+    const index = game.seats.findIndex((seat) => seat.id === game.turn!.playerId);
+    const back = (distance: number) => game.seats[(index - distance + 4) % 4];
+    const [up, defender, firstReader, lastChoice] = [back(0), back(1), back(2), back(3)];
+    const [block] = giveTower(game, defender.id, [['Technology', 'easy']]);
+    game.challenge(up.id, defender.id, block.id);
+    expect(game.turn!.readerId).toBe(firstReader.id);
+    game.leave(firstReader.id);
+    expect(game.turn!.readerId).toBe(lastChoice.id);
+    expect(game.phase).toBe('answer');
+  });
+
+  it('wins the game when the block won takes the tower to the top', () => {
+    const { game, up, reader, third } = threePlayers();
+    giveTower(game, up.id, [
+      ['History', 'hard'],
+      ['History', 'hard'],
+      ['Science', 'hard'],
+      ['Sports', 'hard'],
+      ['Art & Music', 'medium'],
+    ]); // 14
+    const [, , , , top] = giveTower(game, reader.id, [
+      ['Geography', 'hard'],
+      ['Geography', 'hard'],
+      ['Literature', 'hard'],
+      ['Technology', 'hard'],
+      ['Automotive', 'hard'],
+    ]); // 15
+    game.challenge(up.id, reader.id, top.id);
+    game.rule(third.id, 'correct');
+    expect(up.step).toBe(17);
+    expect(reader.step).toBe(12);
+    vi.advanceTimersByTime(7_000);
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(up.id);
+  });
+});
+
+describe('the reviewer', () => {
+  it('gets only the reserved questions, which nobody else is ever dealt', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben'], 5, {}, 'Kevin');
+    const kevin = game.seatByName('Kevin')!;
+    for (let i = 0; i < 30; i++) {
+      const turn = game.turn!;
+      spinToCategory(game);
+      game.chooseDifficulty(turn.playerId, DIFFICULTIES[i % 3]);
+      expect(game.turn!.question!.reserved, `turn ${i + 1}`).toBe(turn.playerId === kevin.id);
+      game.rule(turn.readerId, 'wrong');
+      vi.advanceTimersByTime(7_000);
+    }
+  });
+
+  it('gets a reserved question when challenging, too', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben'], 5, {}, 'Kevin');
+    while (game.seatById(game.turn!.playerId)!.name !== 'Kevin') playTurn(game, 'easy', 'wrong');
+    const kevin = game.seatByName('Kevin')!;
+    const target = game.seats.find((seat) => seat !== kevin)!;
+    const [block] = giveTower(game, target.id, [['Philosophy', 'medium']]);
+    expect(game.challenge(kevin.id, target.id, block.id).ok).toBe(true);
+    expect(game.turn!.question).toMatchObject({ category: 'Philosophy', difficulty: 'medium', reserved: true });
   });
 });

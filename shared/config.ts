@@ -46,10 +46,15 @@ export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
 export interface Settings {
-  /** Steps from the bottom to the top of the climb track. */
+  /** How tall a tower must grow to win, in steps. */
   trackLength: number;
-  /** Steps climbed for a correct answer at each difficulty. */
+  /** The size of the block a correct answer adds to the tower, in steps, at each difficulty. */
   stepsFor: Record<Difficulty, number>;
+  /**
+   * Challenges each player has in a game. Instead of spinning, a player can try to win a block
+   * from a taller tower by answering a question in that block's category and difficulty.
+   */
+  challengesPerGame: number;
   /** Seconds the wheel spins after a gentle flick. The hardest flick spins 60% longer. */
   spinSeconds: number;
   /** Seconds the TV shows where the wheel landed before the game moves on. */
@@ -74,6 +79,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   trackLength: 16,
   stepsFor: { easy: 1, medium: 2, hard: 3 },
+  challengesPerGame: 3,
   spinSeconds: 4,
   landedSeconds: 2,
   voteSeconds: 15,
@@ -90,4 +96,19 @@ export function difficultyLabel(difficulty: Difficulty): string {
 
 export function stepsLabel(steps: number): string {
   return steps === 1 ? '1 step' : `${steps} steps`;
+}
+
+/** The parts of a player that decide who they can challenge. */
+interface Contender {
+  id: string;
+  step: number;
+  away: boolean;
+}
+
+/**
+ * Whether `challenger` may challenge for a block in `target`'s tower: only a player still in the
+ * game whose tower is taller, so a challenge is always a catch-up move.
+ */
+export function canChallenge(challenger: Contender, target: Contender): boolean {
+  return target.id !== challenger.id && !target.away && target.step > challenger.step;
 }

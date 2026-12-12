@@ -63,6 +63,7 @@ export function validateQuestions(data: unknown): Question[] {
       source: text('source'),
       reviewed_by: text('reviewed_by'),
       status: text('status'),
+      reserved: item.reserved === true,
     });
   });
 
@@ -80,6 +81,10 @@ export function validateQuestions(data: unknown): Question[] {
 /**
  * Deals questions for one game. A question asked in a game is not asked again in
  * that game, and a skipped question is set aside until the server restarts.
+ *
+ * The questions come in two sets. The reserved set is held back from the reviewer (Kevin),
+ * so his turns draw from it and everyone else's draw from the rest. Each set is used up
+ * before a turn borrows from the other.
  */
 export class QuestionDeck {
   private readonly used = new Set<string>();
@@ -101,23 +106,31 @@ export class QuestionDeck {
     this.used.add(id);
   }
 
-  /** True if the category still has a fresh question at every difficulty. */
-  hasAllDifficulties(category: Category): boolean {
+  /** True if the category still has a fresh question at every difficulty, in the reserved set or the rest. */
+  hasAllDifficulties(category: Category, reserved = false): boolean {
     return DIFFICULTIES.every((difficulty) =>
-      this.questions.some((q) => q.category === category && q.difficulty === difficulty && this.isFresh(q)),
+      this.questions.some(
+        (q) => q.reserved === reserved && q.category === category && q.difficulty === difficulty && this.isFresh(q),
+      ),
     );
   }
 
   /**
-   * Deals a question of the wanted difficulty. It keeps to the category when it can.
-   * If that category has run out, it takes a fresh question from another category,
-   * and only repeats a question when the difficulty has run out completely.
+   * Deals a question of the wanted difficulty, from the reserved set for the reviewer or from the
+   * rest for everyone else. It keeps to the category when it can. If that category has run out,
+   * it takes a fresh question from another category, then borrows from the other set, and only
+   * repeats a question when the difficulty has run out completely.
    */
-  deal(category: Category, difficulty: Difficulty): Question {
+  deal(category: Category, difficulty: Difficulty, reserved = false): Question {
     const notSkipped = (q: Question) => !this.skipped.has(q.id);
+    const fresh = (q: Question) => this.isFresh(q);
+    const ours = (q: Question) => q.reserved === reserved;
     const tiers: Array<(q: Question) => boolean> = [
-      (q) => this.isFresh(q) && q.category === category && q.difficulty === difficulty,
-      (q) => this.isFresh(q) && q.difficulty === difficulty,
+      (q) => fresh(q) && ours(q) && q.category === category && q.difficulty === difficulty,
+      (q) => fresh(q) && ours(q) && q.difficulty === difficulty,
+      (q) => fresh(q) && q.category === category && q.difficulty === difficulty,
+      (q) => fresh(q) && q.difficulty === difficulty,
+      (q) => notSkipped(q) && ours(q) && q.category === category && q.difficulty === difficulty,
       (q) => notSkipped(q) && q.category === category && q.difficulty === difficulty,
       (q) => notSkipped(q) && q.difficulty === difficulty,
       (q) => notSkipped(q),

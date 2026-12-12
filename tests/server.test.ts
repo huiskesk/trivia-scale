@@ -52,12 +52,14 @@ interface Phone {
   view: PhoneView | null;
   token: string | null;
   kicked: string | null;
+  /** The last "that didn't work" message the server sent this phone. */
+  notice: string | null;
   /** Set if this phone was ever sent a question card while it was not the reader. */
   sawSomeoneElsesCard: boolean;
 }
 
 function openPhone(url: string, tokens: { token: string | null; weakToken: string | null } = { token: null, weakToken: null }): Phone {
-  const phone: Phone = { socket: open(url), view: null, token: null, kicked: null, sawSomeoneElsesCard: false };
+  const phone: Phone = { socket: open(url), view: null, token: null, kicked: null, notice: null, sawSomeoneElsesCard: false };
   phone.socket.on('connect', () => phone.socket.emit('hello', { role: 'phone', ...tokens }));
   phone.socket.on('view', (view) => {
     const phoneView = view as PhoneView;
@@ -69,6 +71,9 @@ function openPhone(url: string, tokens: { token: string | null; weakToken: strin
   });
   phone.socket.on('kicked', ({ message }) => {
     phone.kicked = message;
+  });
+  phone.socket.on('notice', ({ message }) => {
+    phone.notice = message;
   });
   return phone;
 }
@@ -137,9 +142,10 @@ describe('the game server', () => {
 
     const view = host.view!;
     const winner = view.players.find((player) => player.id === view.winnerId)!;
-    expect(winner.step).toBe(16);
-    // Everyone answers Hard correctly: 3 steps a turn, so the first player reaches the top
-    // of the 16 steps on their sixth turn, which is turn 16.
+    // Everyone answers Hard correctly: a 3-step block a turn, so the first player's tower passes
+    // the top (16) on their sixth turn, which is turn 16, and stands 18 tall.
+    expect(winner.step).toBe(18);
+    expect(winner.blocks.map((block) => block.size)).toEqual([3, 3, 3, 3, 3, 3]);
     expect(view.turn!.number).toBe(16);
     expect(view.turn!.answer).not.toBeNull();
     expect(phones.some((phone) => phone.sawSomeoneElsesCard)).toBe(false);
@@ -147,6 +153,59 @@ describe('the game server', () => {
     host.socket.emit('backToLobby');
     await waitFor(() => host.view?.phase === 'lobby', 'the lobby');
     expect(host.view!.players).toHaveLength(3);
+  });
+
+  it('plays a challenge: a right answer moves the block from one tower to the other', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
+    host.socket.emit('start');
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
+
+    // Turn 1: the first player wins a Hard block the usual way.
+    const firstId = host.view!.turn!.playerId;
+    phoneOf(phones, firstId).socket.emit('spin', 0.5);
+    await waitFor(() => ['choose', 'vote', 'difficulty'].includes(host.view!.phase), 'the wheel to land');
+    const landed = host.view!;
+    if (landed.phase === 'choose') phoneOf(phones, firstId).socket.emit('pickCategory', landed.turn!.options[0]);
+    if (landed.phase === 'vote') {
+      for (const voterId of landed.turn!.vote!.voterIds) phoneOf(phones, voterId).socket.emit('vote', landed.turn!.options[0]);
+    }
+    await waitFor(() => host.view?.phase === 'difficulty', 'the difficulty pick');
+    phoneOf(phones, firstId).socket.emit('chooseDifficulty', 'hard');
+    await waitFor(() => host.view?.phase === 'answer', 'the question');
+    phoneOf(phones, host.view!.turn!.readerId).socket.emit('rule', 'correct');
+    await waitFor(() => host.view?.phase === 'spin' && host.view.turn?.number === 2, 'the second turn');
+
+    const prize = host.view!.players.find((player) => player.id === firstId)!.blocks[0];
+    expect(prize).toMatchObject({ difficulty: 'hard', size: 3, wonFrom: null });
+    const challengerId = host.view!.turn!.playerId;
+    const thirdId = host.view!.players.find((player) => player.id !== firstId && player.id !== challengerId)!.id;
+
+    // It isn't the third player's turn, so their challenge is refused.
+    phoneOf(phones, thirdId).socket.emit('challenge', { targetId: firstId, blockId: prize.id });
+    await waitFor(() => phoneOf(phones, thirdId).notice !== null, 'the refusal');
+    expect(phoneOf(phones, thirdId).notice).toBe('It is not your turn.');
+    expect(host.view!.phase).toBe('spin');
+
+    // The player who is up challenges for it instead of spinning.
+    phoneOf(phones, challengerId).socket.emit('challenge', { targetId: firstId, blockId: prize.id });
+    await waitFor(() => host.view?.phase === 'answer', 'the challenge question');
+    const turn = host.view!.turn!;
+    expect(turn.challenge).toMatchObject({ targetId: firstId, block: prize });
+    expect(turn).toMatchObject({ category: prize.category, difficulty: 'hard', spin: null });
+    // The first player would normally read, but their block is at stake, so the third player does.
+    expect(turn.readerId).toBe(thirdId);
+    await waitFor(() => phoneOf(phones, thirdId).view?.card != null, 'the reader to get the card');
+    expect(phoneOf(phones, firstId).view!.card).toBeNull();
+    expect(phoneOf(phones, challengerId).view!.card).toBeNull();
+
+    phoneOf(phones, thirdId).socket.emit('rule', 'correct');
+    const player = (id: string) => host.view!.players.find((candidate) => candidate.id === id)!;
+    await waitFor(() => player(challengerId).blocks.length === 1, 'the block to move');
+    expect(player(challengerId).blocks[0]).toEqual({ ...prize, wonFrom: firstId });
+    expect(player(challengerId)).toMatchObject({ step: 3, challengesLeft: 2 });
+    expect(player(firstId)).toMatchObject({ step: 0, blocks: [], challengesLeft: 3 });
+    expect(phones.some((phone) => phone.sawSomeoneElsesCard)).toBe(false);
   });
 
   it('lets a dropped phone take its seat back with the token it kept', async () => {
