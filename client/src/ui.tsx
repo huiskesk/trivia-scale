@@ -187,7 +187,7 @@ export function Confetti({ mode = 'rain', count = 70 }: { mode?: 'rain' | 'burst
             '--dx': `${(Math.cos(angle) * reach).toFixed(1)}`,
             '--dy': `${(Math.sin(angle) * reach - 12).toFixed(1)}`,
             '--delay': `${(Math.random() * (mode === 'rain' ? 4 : 0.12)).toFixed(2)}s`,
-            '--time': `${(mode === 'rain' ? 3.2 + Math.random() * 2.6 : 0.9 + Math.random() * 0.7).toFixed(2)}s`,
+            '--time': `${(mode === 'rain' ? 3.2 + Math.random() * 2.6 : 1.3 + Math.random() * 0.9).toFixed(2)}s`,
             '--spin': `${Math.round(360 + Math.random() * 720) * (Math.random() < 0.5 ? -1 : 1)}deg`,
             '--sway': `${(Math.random() * 12 - 6).toFixed(1)}`,
             '--color': CONFETTI_COLORS[index % CONFETTI_COLORS.length],

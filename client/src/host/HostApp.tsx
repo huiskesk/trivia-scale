@@ -1,31 +1,56 @@
 // The TV screen (/host).
-// Left: the climb, with a lane for each player. Right: the stage, which shows what is happening
-// now: joining, the wheel, the category and difficulty, the question clock, the answer and the winner.
-// The TV only shows what the server sends. Its only buttons are Start game, End game and New game.
+// Left: the towers, one for each player. Right: the stage, which shows what is happening now:
+// joining, the wheel, the category and difficulty, the question clock, a challenge, the answer
+// and the winner. The TV only shows what the server sends. Its only buttons are Start game,
+// End game and New game.
 
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  canChallenge,
   CATEGORIES,
   DIFFICULTIES,
   difficultyLabel,
   FAMILYS_CHOICE,
+  isCategory,
   PLAYERS_CHOICE,
   stepsLabel,
   WHEEL,
   type Category,
+  type Difficulty,
+  type Wedge,
 } from '../../../shared/config';
-import type { HelloMessage, HostView, TurnInfo } from '../../../shared/types';
+import type { Block, HelloMessage, HostView, PlayerInfo, TurnInfo } from '../../../shared/types';
 import { socket } from '../socket';
-import { Brand, CATEGORY_ICONS, CategoryName, Clock, cx, findPlayer, Name, playerStyle, WedgeName } from '../ui';
+import {
+  Avatar,
+  BlockView,
+  Brand,
+  CATEGORY_ICONS,
+  CategoryName,
+  categoryStyle,
+  Clock,
+  Confetti,
+  cx,
+  findPlayer,
+  initials,
+  Name,
+  Pips,
+  playerStyle,
+  Sky,
+  WedgeName,
+} from '../ui';
 import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
 import { Wheel } from '../Wheel';
-import { Climb } from './Climb';
+import { Towers } from './Towers';
 import '../styles/tv.css';
 
 const hostHello = (): HelloMessage => ({ role: 'host' });
 const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '[::1]'];
+
+/** What a block needs to be drawn: the stage draws blocks that are not in a tower yet. */
+type BlockShape = Pick<Block, 'category' | 'difficulty' | 'size'>;
 
 /** The address phones open: this page's own address, or the computer's Wi-Fi address if this page is on localhost. */
 function joinAddress(lanOrigin: string | null): { url: string; unreachable: boolean } {
@@ -40,6 +65,7 @@ export function HostApp() {
   if (!view) {
     return (
       <div className="tv tv-loading">
+        <Sky />
         <Brand />
         <p className="muted">Connecting to the game…</p>
       </div>
@@ -51,21 +77,15 @@ export function HostApp() {
 
   return (
     <div className="tv" style={{ '--lanes': view.players.length } as CSSProperties}>
-      <aside className="climb-panel" aria-label="The climb">
+      <Sky />
+      <aside className="towers-panel" aria-label="The towers">
         <Brand />
-        <Climb
-          phase={view.phase}
-          players={view.players}
-          turn={view.turn}
-          winnerId={view.winnerId}
-          trackLength={view.rules.trackLength}
-          stepsFor={view.rules.stepsFor}
-        />
+        <Towers view={view} />
       </aside>
 
       <main className="stage-panel">
         <header className="stage-bar">
-          <p className="kicker">{stageTitle(view)}</p>
+          <p className="stage-title">{stageTitle(view)}</p>
           <div className="stage-tools">
             {playing && (
               <button
@@ -99,63 +119,117 @@ export function HostApp() {
 function stageTitle(view: HostView): string {
   if (view.phase === 'lobby') return 'Lobby';
   if (view.phase === 'finished') return 'Game over';
-  return view.turn ? `Turn ${view.turn.number}` : '';
+  if (!view.turn) return '';
+  return view.turn.challenge ? `Turn ${view.turn.number} · Challenge` : `Turn ${view.turn.number}`;
 }
 
+/** The three blocks drawn in the lobby to show what Easy, Medium and Hard are worth. */
+const SAMPLE_BLOCKS: Category[] = ['Geography', 'Science', 'Art & Music'];
+
 function Lobby({ view, join }: { view: HostView; join: { url: string; unreachable: boolean } }) {
-  const { minPlayers, maxPlayers } = view.rules;
+  const { minPlayers, maxPlayers, trackLength, challengesPerGame, stepsFor } = view.rules;
   const count = view.players.length;
   return (
     <div className="lobby">
-      <div className="qr-card">
-        <QRCodeSVG value={join.url} marginSize={2} />
+      <div className="lobby-join">
+        <div className="qr-card">
+          <QRCodeSVG value={join.url} marginSize={2} />
+        </div>
+
+        <div className="lobby-side">
+          <h1>
+            Scan to <span className="gold-text">join</span>
+          </h1>
+          <ol className="lobby-steps">
+            <li>Point your phone's camera at the code.</li>
+            <li>Type your name and tap Join.</li>
+          </ol>
+          <p className="join-url">{join.url}</p>
+          {join.unreachable && (
+            <p className="warn">Phones can't open "localhost". Open this page using this computer's network address instead.</p>
+          )}
+          <button
+            className={cx('btn', 'btn-primary', 'btn-start', view.canStart && 'is-ready')}
+            disabled={!view.canStart}
+            onClick={() => {
+              keepScreenAwake();
+              socket.emit('start');
+            }}
+          >
+            Start game
+          </button>
+          <p className="lobby-note">
+            {count === 0 ? 'Nobody has joined yet.' : `${count} of ${maxPlayers} players.`}{' '}
+            {count < minPlayers
+              ? `At least ${minPlayers} are needed.`
+              : 'Start here or on any phone. The turn order is picked at random.'}
+          </p>
+        </div>
       </div>
 
-      <div className="lobby-side">
-        <h1>Scan to join</h1>
-        <ol className="lobby-steps">
-          <li>Point your phone's camera at the code.</li>
-          <li>Type your name and tap Join.</li>
-        </ol>
-        <p className="join-url">{join.url}</p>
-        {join.unreachable && (
-          <p className="warn">Phones can't open "localhost". Open this page using this computer's network address instead.</p>
-        )}
-        <button
-          className="btn btn-primary btn-start"
-          disabled={!view.canStart}
-          onClick={() => {
-            keepScreenAwake();
-            socket.emit('start');
-          }}
-        >
-          Start game
-        </button>
-        <p className="lobby-note">
-          {count === 0 ? 'Nobody has joined yet.' : `${count} of ${maxPlayers} players.`}{' '}
-          {count < minPlayers
-            ? `At least ${minPlayers} are needed.`
-            : 'Start here or on any phone. The turn order is picked at random.'}
-        </p>
-      </div>
+      {/* The rules in three pictures, for anyone new. */}
+      <ul className="how-to">
+        <li>
+          <span className="how-blocks" aria-hidden="true">
+            {DIFFICULTIES.map((difficulty, index) => (
+              <BlockView key={difficulty} block={{ category: SAMPLE_BLOCKS[index], difficulty, size: stepsFor[difficulty] }} />
+            ))}
+          </span>
+          <span className="how-text">
+            <strong>Stack blocks</strong>
+            Right answers win blocks. Harder questions win bigger ones.
+          </span>
+        </li>
+        <li>
+          <span className="how-icon" aria-hidden="true">
+            🏁
+          </span>
+          <span className="how-text">
+            <strong>Reach the top</strong>
+            The first tower to the gold line, {trackLength} steps up, wins.
+          </span>
+        </li>
+        <li>
+          <span className="how-icon" aria-hidden="true">
+            ⚔️
+          </span>
+          <span className="how-text">
+            <strong>
+              {challengesPerGame} {challengesPerGame === 1 ? 'challenge' : 'challenges'} each
+            </strong>
+            Skip the wheel to win a block from a taller tower.
+          </span>
+        </li>
+      </ul>
     </div>
   );
 }
 
-/** The category and difficulty of the question being played. */
-function TurnTags({ turn, steps }: { turn: TurnInfo; steps: number }) {
+/** A block drawn large on the stage, with what it is underneath. */
+function StageBlock({ block, note }: { block: BlockShape; note?: string }) {
   return (
-    <div className="turn-tags">
-      {turn.category && (
-        <span className="category category-small">
-          <CategoryName category={turn.category} />
-        </span>
-      )}
-      {turn.difficulty && (
-        <span className={`difficulty-tag d-${turn.difficulty}`}>
-          {difficultyLabel(turn.difficulty)} · {stepsLabel(steps)}
-        </span>
-      )}
+    <div className="stage-block">
+      {note && <p className="stage-block-note">{note}</p>}
+      <BlockView block={block} />
+      <p className="stage-block-name">
+        <CategoryName category={block.category} />
+      </p>
+      <p className={`stage-block-size d-${block.difficulty}`}>
+        {difficultyLabel(block.difficulty)} · {stepsLabel(block.size)}
+      </p>
+    </div>
+  );
+}
+
+/** One side of a challenge: a player's token, their name, and what they are doing. */
+function Fighter({ view, player, role }: { view: HostView; player: PlayerInfo | undefined; role: string }) {
+  const marks = initials(view.players.map((each) => each.name));
+  const index = view.players.findIndex((each) => each.id === player?.id);
+  return (
+    <div className="fighter" style={playerStyle(player?.color)}>
+      <Avatar player={player} mark={marks[index] ?? '?'} />
+      <strong className="fighter-name">{player?.name ?? 'Someone'}</strong>
+      <span className="fighter-role">{role}</span>
     </div>
   );
 }
@@ -168,26 +242,36 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
   if (view.phase === 'finished') {
     const winner = findPlayer(view, view.winnerId);
     return (
-      <div className="stage stage-finished">
-        <div className="trophy" aria-hidden="true">
-          🏆
+      <Fragment key="finished">
+        <Confetti mode="rain" count={110} />
+        <div className="stage stage-finished">
+          <div className="trophy" aria-hidden="true">
+            🏆
+          </div>
+          <h1>
+            <Name player={winner} /> <span className="gold-text">wins!</span>
+          </h1>
+          <p className="hint">The first tower to reach the top.</p>
+          <button className="btn btn-primary btn-start is-ready" onClick={() => socket.emit('backToLobby')}>
+            New game
+          </button>
+          <p className="lobby-note">Everyone stays joined for the next game.</p>
         </div>
-        <h1>
-          <Name player={winner} /> wins!
-        </h1>
-        <p className="hint">First to reach the top.</p>
-        <button className="btn btn-primary btn-start" onClick={() => socket.emit('backToLobby')}>
-          New game
-        </button>
-        <p className="lobby-note">Everyone stays joined for the next game.</p>
-      </div>
+      </Fragment>
     );
   }
   if (!turn) return null;
 
   const player = findPlayer(view, turn.playerId);
   const reader = findPlayer(view, turn.readerId);
-  const steps = turn.difficulty ? stepsFor[turn.difficulty] : 0;
+  const challenge = turn.challenge;
+  const target = findPlayer(view, challenge?.targetId);
+  /** The block a right answer wins this turn. */
+  const prize: BlockShape | null = challenge
+    ? challenge.block
+    : turn.category && turn.difficulty
+      ? { category: turn.category, difficulty: turn.difficulty, size: stepsFor[turn.difficulty] }
+      : null;
 
   switch (view.phase) {
     case 'spin':
@@ -196,7 +280,7 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
 
     case 'choose':
       return (
-        <div className="stage stage-choice">
+        <div key="choose" className="stage stage-choice">
           <h1>
             <WedgeName wedge={PLAYERS_CHOICE} />!
           </h1>
@@ -210,7 +294,7 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
     case 'vote': {
       const vote = turn.vote;
       return (
-        <div className="stage stage-choice">
+        <div key="vote" className="stage stage-choice">
           <h1>
             <WedgeName wedge={FAMILYS_CHOICE} />!
           </h1>
@@ -241,91 +325,207 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
 
     case 'difficulty':
       return (
-        <div className="stage stage-difficulty">
-          <h1>
-            <Name player={player} />
-            's turn
-          </h1>
+        <div key="difficulty" className="stage stage-difficulty">
           {turn.category && (
-            <div className="category">
+            <div className="category" style={categoryStyle(turn.category)}>
               <CategoryName category={turn.category} />
             </div>
           )}
           <ChoiceNote view={view} turn={turn} />
-          <div className="difficulty-options">
-            {DIFFICULTIES.map((difficulty) => {
-              const landing = Math.min(trackLength, (player?.step ?? 0) + stepsFor[difficulty]);
-              return (
-                <div key={difficulty} className={`difficulty-option d-${difficulty}`}>
-                  <strong>{difficultyLabel(difficulty)}</strong>
-                  <span>{stepsLabel(stepsFor[difficulty])}</span>
-                  <small>{landing === trackLength ? 'to the Top!' : `to step ${landing}`}</small>
-                </div>
-              );
-            })}
-          </div>
+          <h1>
+            <Name player={player} />, pick your block
+          </h1>
+          {turn.category && (
+            <div className="difficulty-options">
+              {DIFFICULTIES.map((difficulty) => (
+                <DifficultyOption
+                  key={difficulty}
+                  category={turn.category!}
+                  difficulty={difficulty}
+                  size={stepsFor[difficulty]}
+                  landing={(player?.step ?? 0) + stepsFor[difficulty]}
+                  trackLength={trackLength}
+                />
+              ))}
+            </div>
+          )}
           <p className="hint">
-            <Name player={player} /> is choosing on their phone. <Name player={reader} /> will read the question.
+            Choose on your phone. <Name player={reader} /> will read the question.
           </p>
         </div>
       );
 
     case 'answer':
-      return (
-        <div className="stage stage-answer">
-          <TurnTags turn={turn} steps={steps} />
-          <Clock deadline={turn.deadline} clockOffset={clockOffset} totalSeconds={view.rules.answerSeconds} className="clock-tv" />
-          <p className="hint">
-            <Name player={reader} /> is reading the question.
-          </p>
-          <p className="callout">
-            <Name player={player} />, answer out loud!
-          </p>
+    case 'ruling': {
+      const timeUp = view.phase === 'ruling';
+      const clock = timeUp ? (
+        <div className="big-icon time-up-icon" aria-hidden="true">
+          ⏰
         </div>
-      );
+      ) : null;
 
-    case 'ruling':
+      if (challenge) {
+        return (
+          <Fragment key="challenge">
+            <ChallengeSplash />
+            <div className={cx('stage', 'stage-challenge', timeUp && 'is-time-up')}>
+              <p className="challenge-banner">
+                <span aria-hidden="true">⚔️</span> Challenge!
+              </p>
+              <div className="versus">
+                <Fighter view={view} player={player} role="challenges" />
+                <StageBlock block={challenge.block} />
+                <Fighter view={view} player={target} role="defends" />
+              </div>
+              <div className="challenge-clock">
+                {clock ?? (
+                  <Clock deadline={turn.deadline} clockOffset={clockOffset} totalSeconds={view.rules.answerSeconds} className="clock-side" />
+                )}
+                <div className="challenge-words">
+                  <p className="callout">
+                    {timeUp ? (
+                      "Time's up!"
+                    ) : (
+                      <>
+                        <Name player={player} />, answer out loud!
+                      </>
+                    )}
+                  </p>
+                  <p className="hint">
+                    {timeUp ? (
+                      <>
+                        Waiting for <Name player={reader} /> to make the call.
+                      </>
+                    ) : (
+                      <>
+                        <Name player={reader} /> reads. Get it right and the block is yours.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </Fragment>
+        );
+      }
+
       return (
-        <div className="stage stage-ruling">
-          <TurnTags turn={turn} steps={steps} />
-          <div className="big-icon" aria-hidden="true">
-            ⏰
+        <div key="answer" className={cx('stage', 'stage-answer', timeUp && 'is-time-up')}>
+          <div className="answer-row">
+            {prize && <StageBlock block={prize} note="Playing for" />}
+            {clock ?? (
+              <Clock deadline={turn.deadline} clockOffset={clockOffset} totalSeconds={view.rules.answerSeconds} className="clock-tv" />
+            )}
           </div>
-          <h1>Time's up!</h1>
+          <p className="callout">
+            {timeUp ? (
+              "Time's up!"
+            ) : (
+              <>
+                <Name player={player} />, answer out loud!
+              </>
+            )}
+          </p>
           <p className="hint">
-            Waiting for <Name player={reader} /> to make the call.
+            {timeUp ? (
+              <>
+                Waiting for <Name player={reader} /> to make the call.
+              </>
+            ) : (
+              <>
+                <Name player={reader} /> is reading the question.
+              </>
+            )}
           </p>
         </div>
       );
+    }
 
     case 'reveal': {
       const correct = turn.result === 'correct';
       const from = turn.fromStep ?? 0;
       const to = turn.toStep ?? from;
+      const won = turn.block;
+      const topped = correct && to >= trackLength;
+      let outcome: ReactNode;
+      if (challenge) {
+        outcome = correct ? (
+          <>
+            <Name player={player} /> takes <Name player={target} />
+            's {challenge.block.category} block{topped ? ' and reaches the top!' : '!'}
+          </>
+        ) : (
+          <>
+            <Name player={target} /> keeps the {challenge.block.category} block.
+          </>
+        );
+      } else if (correct && won) {
+        outcome = topped ? (
+          <>
+            <Name player={player} /> stacks {aBlock(won.difficulty)} and reaches the top!
+          </>
+        ) : (
+          <>
+            <Name player={player} /> stacks {aBlock(won.difficulty)}: up to {to}.
+          </>
+        );
+      } else {
+        outcome = (
+          <>
+            No block this time. <Name player={player} />
+            's tower stays at {from}.
+          </>
+        );
+      }
       return (
-        <div className={cx('stage', 'stage-reveal', correct ? 'is-correct' : 'is-wrong')}>
-          <h1 className="verdict">{correct ? 'Correct!' : 'Not quite'}</h1>
-          <div className="answer-card">
-            <span className="label">The answer</span>
-            <strong>{turn.answer}</strong>
+        <Fragment key="reveal">
+          {correct && <Confetti mode="burst" count={80} />}
+          <div className={cx('stage', 'stage-reveal', correct ? 'is-correct' : 'is-wrong')}>
+            <h1 className="verdict">{correct ? 'Correct!' : 'Not quite'}</h1>
+            <div className="answer-card">
+              <span className="label">The answer</span>
+              <strong>{turn.answer}</strong>
+            </div>
+            <div className="outcome">
+              {correct && won && <BlockView block={won} />}
+              <p className="hint">{outcome}</p>
+            </div>
           </div>
-          <p className="hint">
-            <Name player={player} />{' '}
-            {correct && to === trackLength
-              ? 'reaches the top!'
-              : correct
-                ? `climbs ${stepsLabel(to - from)} to step ${to}.`
-                : from === 0
-                  ? 'stays at the start.'
-                  : `stays on step ${from}.`}
-          </p>
-        </div>
+        </Fragment>
       );
     }
 
     default:
       return null;
   }
+}
+
+/** "an Easy block", "a Medium block", "a Hard block". */
+function aBlock(difficulty: Difficulty): string {
+  return `${difficulty === 'easy' ? 'an' : 'a'} ${difficultyLabel(difficulty)} block`;
+}
+
+/** One of the three blocks on offer when the player picks how hard. */
+function DifficultyOption(props: { category: Category; difficulty: Difficulty; size: number; landing: number; trackLength: number }) {
+  const { category, difficulty, size, landing, trackLength } = props;
+  return (
+    <div className={`difficulty-option d-${difficulty}`}>
+      <BlockView block={{ category, difficulty, size }} />
+      <strong>{difficultyLabel(difficulty)}</strong>
+      <span>{stepsLabel(size)}</span>
+      <small>{landing >= trackLength ? 'to the top!' : `up to ${landing}`}</small>
+    </div>
+  );
+}
+
+/** The burst of "Challenge!" that opens a challenge. It fades by itself to show who is playing for what. */
+function ChallengeSplash() {
+  return (
+    <div className="challenge-splash" aria-hidden="true">
+      <span className="challenge-splash-icon">⚔️</span>
+      <span className="challenge-splash-word">Challenge!</span>
+    </div>
+  );
 }
 
 /** The wheel on the stage: waiting for a flick, spinning, then where it landed. */
@@ -337,6 +537,8 @@ function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number
   const spin = turn.spin;
   const landed = spin !== null && stoppedAt === spin.startedAt;
   const wedge = spin ? WHEEL[spin.wedge] : null;
+  const mayChallenge =
+    player !== undefined && player.challengesLeft > 0 && view.players.some((other) => canChallenge(player, other));
 
   let side: ReactNode;
   if (!spin) {
@@ -347,6 +549,13 @@ function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number
           's turn
         </h1>
         <p className="callout">Flick the wheel on your phone!</p>
+        {mayChallenge && player && (
+          <p className="challenge-hint">
+            <span aria-hidden="true">⚔️</span>
+            <span>or challenge</span>
+            <Pips left={player.challengesLeft} total={view.rules.challengesPerGame} />
+          </p>
+        )}
         <p className="hint">
           <Name player={reader} /> will read the question.
         </p>
@@ -365,7 +574,7 @@ function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number
     side = (
       <>
         <p className="kicker">The wheel says</p>
-        <div className="category landed-category">
+        <div className={cx('category', 'landed-category', !isCategory(wedge) && 'is-choice')} style={wedgeStyle(wedge)}>
           <WedgeName wedge={wedge} />
         </div>
         <p className="hint">
@@ -377,7 +586,7 @@ function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number
             <>Everyone else votes on the category!</>
           ) : (
             <>
-              Next, <Name player={player} /> picks how hard.
+              Next, <Name player={player} /> picks a block.
             </>
           )}
         </p>
@@ -392,11 +601,17 @@ function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number
         clockOffset={clockOffset}
         landedWedge={landed ? spin.wedge : null}
         onStop={setStoppedAt}
+        idle
         className="wheel-tv"
       />
       <div className="wheel-side">{side}</div>
     </div>
   );
+}
+
+/** A category's colors for its badge. The two choice wedges keep the gold look. */
+function wedgeStyle(wedge: Wedge): CSSProperties | undefined {
+  return isCategory(wedge) ? categoryStyle(wedge) : undefined;
 }
 
 /** Every category for a choice, with the ones on offer lit up. */
@@ -406,7 +621,7 @@ function CategoryBoard({ options }: { options: Category[] }) {
       {CATEGORIES.map((category) => {
         const offered = options.includes(category);
         return (
-          <div key={category} className={cx('category-chip', !offered && 'is-out')}>
+          <div key={category} className={cx('category-chip', !offered && 'is-out')} style={categoryStyle(category)}>
             <span className="category-icon" aria-hidden="true">
               {CATEGORY_ICONS[category]}
             </span>

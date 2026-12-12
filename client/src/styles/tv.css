@@ -1,15 +1,18 @@
-/* ---------- TV (/host) ---------- */
+/*
+ * The TV (/host): the towers on the left, the stage on the right.
+ * Sizes use --u, which is 1% of the screen's width on a 16:9 TV, so everything scales with the screen.
+ */
 
 .tv {
-  /* One TV unit: 1% of the width on a 16:9 screen, smaller if the window is short. */
   --u: min(1vw, 1.78vh);
-  --gap: calc(var(--u) * 1.4);
+  --pad: calc(var(--u) * 1.4);
   height: 100vh;
   height: 100dvh;
   display: flex;
-  gap: var(--gap);
-  padding: var(--gap);
+  gap: var(--pad);
+  padding: var(--pad);
   overflow: hidden;
+  font-size: calc(var(--u) * 1.6);
 }
 
 .tv-loading {
@@ -17,41 +20,67 @@
   align-items: center;
   justify-content: center;
   gap: 2vh;
-  font-size: calc(var(--u) * 3);
+  font-size: calc(var(--u) * 2.4);
+}
+
+.tv-loading .brand {
+  font-size: calc(var(--u) * 7);
 }
 
 .tv .kicker {
-  font-size: calc(var(--u) * 1.6);
+  font-size: calc(var(--u) * 1.5);
 }
 
 .tv .label {
-  font-size: calc(var(--u) * 1.1);
+  font-size: calc(var(--u) * 1.15);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
-/* The two panels: the climb on the left, the stage on the right. */
+.offline-banner {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  padding: 1.2vh 2vw;
+  background: linear-gradient(180deg, #f43f5e, #be123c);
+  color: #fff;
+  font-size: calc(var(--u) * 1.6);
+  font-weight: 800;
+  text-align: center;
+}
 
-.climb-panel,
+/* ---------- The two panels ---------- */
+
+.towers-panel,
 .stage-panel {
+  position: relative;
   min-height: 0;
-  border: 2px solid var(--border);
-  border-radius: calc(var(--u) * 1.8);
-  box-shadow: 0 1.2vh 4vh rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 2.2);
+  background: linear-gradient(180deg, rgba(24, 16, 76, 0.62) 0%, rgba(9, 6, 36, 0.72) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2.2vh 5vh rgba(3, 1, 18, 0.55);
 }
 
-.climb-panel {
-  /* Wider when there are more players, so each lane has room. */
+.towers-panel {
+  /* Wider when there are more players, so each tower has room. */
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 2.2vh;
-  width: clamp(calc(var(--u) * 27), calc(var(--u) * (10 + var(--lanes) * 6)), calc(var(--u) * 46));
-  padding: 2.4vh calc(var(--u) * 1.4) 1.4vh;
-  background: linear-gradient(180deg, #17224d 0%, #0e1633 100%);
+  gap: 1.8vh;
+  width: clamp(calc(var(--u) * 28), calc(var(--u) * (9 + var(--lanes) * 6.4)), calc(var(--u) * 47));
+  padding: 2vh calc(var(--u) * 1.4) 1.2vh;
 }
 
-.climb-panel > .brand {
-  padding-left: calc(var(--u) * 0.3);
-  font-size: calc(var(--u) * 2.4);
+.towers-panel > .brand {
+  padding-left: calc(var(--u) * 0.4);
+  font-size: calc(var(--u) * 2.8);
+  line-height: 1;
 }
 
 .stage-panel {
@@ -60,17 +89,34 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 0%, #27376f 0%, #131c3f 72%);
+}
+
+/* A soft light from the top of the stage. */
+.stage-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(75% 60% at 50% 0%, rgba(129, 99, 255, 0.3), transparent 72%);
+  pointer-events: none;
 }
 
 .stage-bar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: calc(var(--u) * 2);
-  min-height: 11vh;
+  min-height: 10.5vh;
   padding: 1.2vh calc(var(--u) * 2.2);
-  border-bottom: 2px solid rgba(51, 65, 122, 0.7);
+  border-bottom: 1px solid var(--line);
+}
+
+.stage-title {
+  font-size: calc(var(--u) * 1.5);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .stage-tools {
@@ -96,8 +142,8 @@
 
 .mini-qr svg {
   display: block;
-  width: 7.5vh;
-  height: 7.5vh;
+  width: 7.2vh;
+  height: 7.2vh;
   padding: 0.4vh;
   border-radius: 0.8vh;
   background: #fff;
@@ -105,6 +151,7 @@
 
 .stage-body {
   /* The stage's content sizes itself to the stage's width (cqw units). */
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -114,106 +161,719 @@
   container-type: inline-size;
 }
 
-/* What the stage shows */
+/* ---------- The towers ---------- */
+
+.towers {
+  /* The room under each tower for the player's name, and the height of one step. */
+  --foot: calc(var(--u) * 7.8);
+  --unit: calc((100cqh - var(--foot)) / var(--rows));
+  /* When a won block lands, counted from the moment the answer is ruled right. */
+  --land: 1.02s;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: calc(var(--u) * 0.6);
+  container-type: size;
+}
+
+.towers[data-moment='steal'] {
+  --land: 2s;
+}
+
+/* The numbers up the left side. */
+
+.scale {
+  flex: none;
+  width: calc(var(--u) * 3.2);
+  padding-bottom: var(--foot);
+}
+
+.scale-stack {
+  position: relative;
+  height: 100%;
+}
+
+.tick {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--unit) * var(--step));
+  transform: translateY(50%);
+  color: var(--muted);
+  font-size: calc(var(--u) * 1.15);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.tick.is-top {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: calc(var(--u) * 1.5);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 0 0 0.8em rgba(255, 207, 74, 0.7);
+}
+
+.lanes {
+  position: relative;
+  z-index: 0;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 0.6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* A soft gold glow above the line, where a winning tower ends up. */
+  background: linear-gradient(to top, rgba(255, 207, 74, 0.17) 0%, rgba(255, 207, 74, 0) 100%) no-repeat 0
+    calc(var(--unit) * (var(--rows) - var(--steps) - 3)) / 100% calc(var(--unit) * 3);
+}
+
+/* Faint lines across the towers at each number on the scale. */
+.lanes::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: var(--foot);
+  left: 0;
+  height: calc(var(--unit) * var(--steps));
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent calc(var(--unit) * var(--tick) - 1px),
+    rgba(255, 255, 255, 0.1) calc(var(--unit) * var(--tick) - 1px),
+    rgba(255, 255, 255, 0.1) calc(var(--unit) * var(--tick))
+  );
+  pointer-events: none;
+}
+
+/* The gold line: the first tower to reach it wins. */
+.lanes::after {
+  content: '';
+  position: absolute;
+  right: calc(var(--u) * -0.5);
+  bottom: calc(var(--foot) + var(--unit) * var(--steps));
+  left: calc(var(--u) * -0.5);
+  z-index: 1;
+  height: max(3px, calc(var(--u) * 0.34));
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold-lo) 0%, var(--gold-hi) 30%, #fff 50%, var(--gold-hi) 70%, var(--gold-lo) 100%);
+  background-size: 220% 100%;
+  box-shadow:
+    0 0 calc(var(--u) * 0.9) rgba(255, 207, 74, 0.9),
+    0 0 calc(var(--u) * 2.6) rgba(255, 190, 60, 0.5);
+  transform: translateY(50%);
+  animation: line-shine 4.5s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes line-shine {
+  from {
+    background-position: 110% 0;
+  }
+  to {
+    background-position: -110% 0;
+  }
+}
+
+.lanes-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--foot);
+  padding: calc(var(--u) * 2);
+  border: 2px dashed var(--line);
+  border-radius: calc(var(--u) * 1.2);
+  color: var(--muted);
+  font-size: calc(var(--u) * 1.5);
+  text-align: center;
+}
+
+.lane {
+  flex: 1;
+  min-width: 0;
+  max-width: calc(var(--u) * 9.4);
+  display: flex;
+  flex-direction: column;
+}
+
+/* The lane of the player who is up is drawn over the others, so a block flying into it passes in front. */
+.lane.is-up {
+  position: relative;
+  z-index: 3;
+}
+
+.lane-stack {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The column a tower grows in. It lights up in the player's color while it is their turn. */
+.lane-rail {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(var(--unit) * var(--steps));
+  border-bottom: max(2px, calc(var(--u) * 0.22)) solid rgba(255, 255, 255, 0.34);
+  border-radius: calc(var(--u) * 0.9) calc(var(--u) * 0.9) 0 0;
+  background: linear-gradient(to top, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 100%);
+  transition:
+    background 0.4s ease,
+    box-shadow 0.4s ease,
+    border-color 0.4s ease;
+}
+
+.lane.is-up .lane-rail {
+  border-bottom-color: var(--player);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--player) 38%, transparent) 0%,
+    color-mix(in srgb, var(--player) 7%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 0 0 max(2px, calc(var(--u) * 0.16)) color-mix(in srgb, var(--player) 62%, transparent),
+    0 0 calc(var(--u) * 2.4) color-mix(in srgb, var(--player) 34%, transparent);
+}
+
+.lane.is-defending .lane-rail {
+  border-bottom-color: var(--bad);
+  background: linear-gradient(to top, rgba(251, 113, 133, 0.3) 0%, rgba(251, 113, 133, 0.05) 100%);
+  box-shadow: inset 0 0 0 max(2px, calc(var(--u) * 0.16)) rgba(251, 113, 133, 0.55);
+  animation: rail-alarm 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes rail-alarm {
+  to {
+    box-shadow:
+      inset 0 0 0 max(2px, calc(var(--u) * 0.16)) rgba(251, 113, 133, 0.95),
+      0 0 calc(var(--u) * 2.2) rgba(251, 113, 133, 0.4);
+  }
+}
+
+.lane.is-winner .lane-rail {
+  border-bottom-color: var(--gold);
+  background: linear-gradient(to top, rgba(255, 207, 74, 0.34) 0%, rgba(255, 207, 74, 0.06) 100%);
+  box-shadow:
+    inset 0 0 0 max(2px, calc(var(--u) * 0.16)) rgba(255, 207, 74, 0.75),
+    0 0 calc(var(--u) * 3) rgba(255, 207, 74, 0.45);
+}
+
+/* The tower: blocks stacked from the ground up, with the player's token on top. */
+.tower {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: min(100% - var(--u) * 0.9, var(--u) * 7.2);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: max(2px, calc(var(--unit) * 0.07));
+}
+
+.tower .block {
+  /* Blocks squash against the block below them when they land. */
+  transform-origin: 50% 100%;
+}
+
+/* A block just won: it glows as it lands. */
+.block.is-fresh {
+  animation: fresh-glow 1.5s ease-out var(--land) 1 both;
+}
+
+@keyframes fresh-glow {
+  0% {
+    filter: brightness(1);
+  }
+  12% {
+    filter: brightness(1.9) saturate(1.2);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
+/* "+3" floats up from a block as it lands. */
+.block-gain {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: calc(var(--unit) * 1.15);
+  line-height: 1;
+  opacity: 0;
+  text-shadow:
+    0 0.06em 0 rgba(4, 2, 20, 0.7),
+    0 0 0.6em var(--cat-hi);
+  transform: translate(-50%, -50%);
+  animation: gain-float 1.9s ease-out var(--land) 1 both;
+  pointer-events: none;
+}
+
+@keyframes gain-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1.25);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -150%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -230%) scale(0.9);
+  }
+}
+
+/* The block under challenge: it pulses gold while the question is live, and the rest of its tower dims. */
+.block.is-at-stake {
+  z-index: 1;
+  animation: stake-pulse 0.7s ease-in-out infinite alternate;
+}
+
+.lane.is-defending .block:not(.is-at-stake) {
+  filter: brightness(0.55) saturate(0.7);
+}
+
+@keyframes stake-pulse {
+  from {
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
+      0 0 0 max(2px, calc(var(--u) * 0.22)) var(--gold),
+      0 0 calc(var(--u) * 0.8) rgba(255, 207, 74, 0.6);
+    scale: 1;
+  }
+  to {
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
+      0 0 0 max(3px, calc(var(--u) * 0.34)) #fff,
+      0 0 calc(var(--u) * 2.4) rgba(255, 207, 74, 1);
+    scale: 1.06;
+  }
+}
+
+/* A block that survived a challenge shows a shield for a moment. */
+.block-shield {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  font-size: calc(var(--unit) * 1.5);
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0.1em 0.2em rgba(0, 0, 0, 0.6));
+  animation: shield-pop 2.4s ease-out 0.2s both;
+  pointer-events: none;
+}
+
+@keyframes shield-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.35);
+  }
+  24%,
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* The outline of the block being played for. The token stands on it while the question is live. */
+.tower-ghost {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: calc(var(--unit) * var(--size) - max(2px, calc(var(--unit) * 0.07)));
+  border: max(2px, calc(var(--u) * 0.24)) dashed var(--cat-hi);
+  border-radius: calc(var(--unit) * 0.2);
+  background: color-mix(in srgb, var(--cat) 26%, transparent);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: calc(var(--unit) * 0.72);
+  line-height: 1;
+  text-shadow: 0 0.06em 0 rgba(4, 2, 20, 0.6);
+}
+
+.tower-ghost.is-live {
+  animation: ghost-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes ghost-pulse {
+  from {
+    background: color-mix(in srgb, var(--cat) 16%, transparent);
+    box-shadow: 0 0 0 rgba(255, 255, 255, 0);
+  }
+  to {
+    background: color-mix(in srgb, var(--cat) 42%, transparent);
+    box-shadow: 0 0 calc(var(--u) * 1.6) color-mix(in srgb, var(--cat-hi) 60%, transparent);
+  }
+}
+
+/* Once the answer is in, the outline stays where it was but no longer holds the token up. */
+.tower-ghost.is-won,
+.tower-ghost.is-missed {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--unit) * var(--at));
+  left: 0;
+}
+
+/* Right: the outline bursts as the real block lands in it. */
+.tower-ghost.is-won {
+  color: transparent;
+  text-shadow: none;
+  animation: ghost-burst 0.5s ease-out var(--land) 1 both;
+}
+
+@keyframes ghost-burst {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    border-style: solid;
+    border-color: #fff;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45, 1.3);
+    border-style: solid;
+    border-color: #fff;
+  }
+}
+
+/* Wrong: the outline turns red, shakes, and falls away. */
+.tower-ghost.is-missed {
+  border-color: var(--bad);
+  background: rgba(251, 113, 133, 0.2);
+  color: var(--bad);
+  animation: ghost-break 1.3s ease-in 1 both;
+}
+
+@keyframes ghost-break {
+  0%,
+  100% {
+    transform-origin: 50% 100%;
+  }
+  0% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  8% {
+    transform: translateX(-9%);
+  }
+  18% {
+    transform: translateX(8%);
+  }
+  28% {
+    transform: translateX(-6%);
+  }
+  38% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--unit) * 3)) rotate(14deg) scale(0.8);
+  }
+}
+
+/* The player's token, on top of their tower. */
+.tower-top {
+  position: relative;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  font-size: min(calc(var(--unit) * 0.6), calc(var(--u) * 1.6));
+}
+
+.lane.is-up .tower-top .avatar {
+  animation: token-ring 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes token-ring {
+  from {
+    box-shadow:
+      inset 0 0.1em 0 rgba(255, 255, 255, 0.55),
+      inset 0 -0.16em 0.3em rgba(0, 0, 0, 0.28),
+      0 0 0 0.13em #fff,
+      0 0 0.5em 0.1em var(--player);
+  }
+  to {
+    box-shadow:
+      inset 0 0.1em 0 rgba(255, 255, 255, 0.55),
+      inset 0 -0.16em 0.3em rgba(0, 0, 0, 0.28),
+      0 0 0 0.13em #fff,
+      0 0 1.5em 0.5em var(--player);
+  }
+}
+
+/* The token bounces when a block lands under it. */
+.lane.is-gaining .tower-top {
+  animation: token-land 0.75s ease-out var(--land) 1 both;
+}
+
+@keyframes token-land {
+  0% {
+    transform: translateY(0);
+  }
+  16% {
+    transform: translateY(calc(var(--unit) * 0.2));
+  }
+  44% {
+    transform: translateY(calc(var(--unit) * -0.6));
+  }
+  72% {
+    transform: translateY(0);
+  }
+  86% {
+    transform: translateY(calc(var(--unit) * -0.12));
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* How tall the tower is, on a small flag above the token. */
+.tower-count {
+  position: absolute;
+  bottom: calc(100% + 0.16em);
+  left: 50%;
+  padding: 0.04em 0.44em;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(8, 5, 32, 0.82);
+  color: var(--gold-hi);
+  font-size: 0.74em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  transform: translateX(-50%);
+}
+
+.tower-crown {
+  position: absolute;
+  bottom: 82%;
+  left: 50%;
+  font-size: 1.5em;
+  line-height: 1;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0.08em 0.2em rgba(0, 0, 0, 0.5));
+}
+
+.lane.is-winner .tower-top {
+  animation: winner-bounce 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes winner-bounce {
+  to {
+    transform: translateY(calc(var(--unit) * -0.45));
+  }
+}
+
+/* "−3" floats off a token whose tower just lost a block. */
+.tower-loss {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--bad);
+  font-family: var(--font-display);
+  font-size: 1.5em;
+  line-height: 1;
+  opacity: 0;
+  text-shadow: 0 0.06em 0 rgba(4, 2, 20, 0.8);
+  animation: loss-float 2.2s ease-out 0.9s 1 both;
+  pointer-events: none;
+}
+
+@keyframes loss-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -140%) scale(1.2);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -190%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -230%) scale(1);
+  }
+}
+
+.tower-top.has-loss .tower-count {
+  animation: count-return 0.4s ease-out 3s both;
+}
+
+@keyframes count-return {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A dropped phone: a hollow, dashed token, still in the player's color. */
+.lane.is-offline .tower-top .avatar {
+  border: 0.13em dashed var(--player);
+  background: rgba(8, 5, 32, 0.85);
+  box-shadow: none;
+  color: var(--player);
+  text-shadow: none;
+}
+
+.lane.is-offline .tower .block {
+  filter: saturate(0.45) brightness(0.75);
+}
+
+/* A player who left the game: their lane fades until they rejoin. */
+.lane.is-away .lane-stack,
+.lane.is-away .lane-name,
+.lane.is-away .pips {
+  opacity: 0.38;
+}
+
+/* Under each tower: the player's name, a tag for who is up or reading, and the challenges they have left. */
+
+.lane-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--u) * 0.4);
+  height: var(--foot);
+  padding-top: calc(var(--u) * 0.7);
+  text-align: center;
+  container-type: inline-size;
+}
+
+/* A name shrinks until its longest word fits the lane, and can take two lines. */
+.lane-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--player);
+  font-size: min(calc(var(--u) * 1.5), calc(100cqw / (var(--word) * 0.66)));
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.lane-tag {
+  flex: none;
+  min-height: 1.75em;
+  padding: 0.22em 0.7em;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: calc(var(--u) * 0.86);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tag-up {
+  background: var(--player);
+  color: #14092b;
+  box-shadow: 0 0 calc(var(--u) * 1) color-mix(in srgb, var(--player) 60%, transparent);
+}
+
+.tag-reads {
+  background: rgba(255, 255, 255, 0.9);
+  color: #14092b;
+}
+
+.tag-defends {
+  background: var(--bad);
+  color: #2b040e;
+}
+
+.tag-offline {
+  background: #9f1239;
+  color: #fff;
+}
+
+.tag-away {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.tag-winner {
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, var(--gold-lo));
+  color: var(--gold-ink);
+}
+
+.lane-foot .pips {
+  flex: none;
+  margin-top: auto;
+  margin-bottom: calc(var(--u) * 0.5);
+  font-size: calc(var(--u) * 1.05);
+}
+
+/* ---------- What the stage shows ---------- */
 
 .stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2.8vh;
+  gap: 2.6vh;
   max-width: 100%;
   text-align: center;
+  animation: stage-in 0.45s ease-out both;
+}
+
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.6vh) scale(0.98);
+  }
 }
 
 .stage h1 {
-  font-size: min(calc(var(--u) * 3.8), 7cqw);
-  font-weight: 900;
-  line-height: 1.15;
+  font-size: min(calc(var(--u) * 4.6), 7.4cqw);
+  line-height: 1.1;
 }
 
 .hint {
-  font-size: calc(var(--u) * 2);
+  font-size: min(calc(var(--u) * 1.9), 3.6cqw);
   color: var(--muted);
+}
+
+.hint .name {
+  filter: brightness(1.12);
 }
 
 .callout {
-  font-size: calc(var(--u) * 2.8);
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-size: min(calc(var(--u) * 3.2), 5.6cqw);
+  line-height: 1.15;
+  text-shadow: 0 0.055em 0 rgba(4, 2, 20, 0.55);
 }
 
-.category {
-  display: inline-flex;
-  align-items: center;
-  padding: 1vh calc(var(--u) * 3);
-  border: 4px solid var(--gold);
-  border-radius: calc(var(--u) * 1.6);
-  background: var(--surface);
-  color: var(--gold);
-  font-size: min(calc(var(--u) * 4.4), 7cqw);
-  font-weight: 900;
-  white-space: nowrap;
-}
-
-.turn-tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--u) * 1.2);
-}
-
-.category-small,
-.difficulty-tag {
-  padding: 0.7vh calc(var(--u) * 1.6);
-  border: 3px solid var(--d, var(--gold));
-  border-radius: calc(var(--u) * 1.2);
-  background: var(--surface);
-  font-size: min(calc(var(--u) * 2.3), 4.6cqw);
-  font-weight: 900;
-  white-space: nowrap;
-}
-
-.difficulty-tag {
-  color: var(--d);
-}
-
-.difficulty-options {
-  display: flex;
-  gap: calc(var(--u) * 1.5);
-}
-
-.difficulty-option {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3vh;
-  min-width: min(calc(var(--u) * 12), 24cqw);
-  padding: 1.4vh calc(var(--u) * 1.6) 1.6vh;
-  border-top: 0.7vh solid var(--d);
-  border-radius: calc(var(--u) * 1);
-  background: var(--surface);
-  font-size: calc(var(--u) * 1.5);
-  color: var(--muted);
-}
-
-.difficulty-option strong {
-  font-size: calc(var(--u) * 2.3);
-  color: var(--d);
-}
-
-.difficulty-option small {
-  font-size: calc(var(--u) * 1.2);
-  font-weight: 700;
-  color: var(--text);
-  opacity: 0.75;
-}
-
-.clock-tv {
-  width: min(34vh, 40cqw);
-  height: min(34vh, 40cqw);
-}
-
-.clock-tv .clock-number {
-  font-size: min(13vh, 15cqw);
+.callout .name {
+  font-weight: 400;
 }
 
 .big-icon,
@@ -221,38 +881,233 @@
   font-size: calc(var(--u) * 7);
 }
 
-.stage-reveal .verdict {
-  font-size: min(calc(var(--u) * 6.5), 11cqw);
-}
-
-.answer-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8vh;
-  max-width: 100%;
-  padding: 2vh calc(var(--u) * 3);
-  border: 3px solid var(--gold);
-  border-radius: calc(var(--u) * 1.6);
-  background: var(--surface);
-}
-
-.answer-card strong {
-  font-size: min(calc(var(--u) * 3.6), 6.5cqw);
+/* A category's name on a glossy plate in its color. With no category it is gold. */
+.category {
+  display: inline-flex;
+  align-items: center;
+  padding: 1vh calc(var(--u) * 2.6) 1.2vh;
+  border: max(2px, calc(var(--u) * 0.16)) solid rgba(255, 255, 255, 0.6);
+  border-radius: calc(var(--u) * 1.5);
+  background: linear-gradient(180deg, var(--cat-hi, var(--gold-hi)) 0%, var(--cat, var(--gold)) 50%, var(--cat-lo, var(--gold-lo)) 100%);
+  box-shadow:
+    inset 0 0.3vh 0 rgba(255, 255, 255, 0.5),
+    inset 0 -0.8vh 1.4vh rgba(0, 0, 0, 0.22),
+    0 1.2vh 3.4vh color-mix(in srgb, var(--cat, var(--gold)) 50%, transparent);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: min(calc(var(--u) * 4.2), 7cqw);
   line-height: 1.15;
-  color: var(--gold);
+  text-shadow: 0 0.06em 0 rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.category.is-choice {
+  color: var(--gold-ink);
+  text-shadow: 0 0.04em 0 rgba(255, 255, 255, 0.45);
 }
 
 .btn-start {
-  padding: 1.6vh calc(var(--u) * 3.4);
-  border-radius: calc(var(--u) * 1.2);
-  font-size: calc(var(--u) * 2.2);
+  padding: 1.6vh calc(var(--u) * 3.6);
+  border-radius: calc(var(--u) * 1.3);
+  font-family: var(--font-display);
+  font-size: calc(var(--u) * 2.5);
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 
-.stage-finished .btn-start {
-  margin-top: 1vh;
+/* The Start button breathes once enough players have joined. */
+.btn-start.is-ready {
+  animation: start-breathe 1.4s ease-in-out infinite alternate;
 }
 
-/* The wheel on the stage, with what it means beside it. */
+@keyframes start-breathe {
+  to {
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 0.65),
+      0 0.2em 0 var(--lip),
+      0 0.5em 2.6em rgba(255, 207, 74, 0.85);
+    scale: 1.035;
+  }
+}
+
+.lobby-note {
+  font-size: min(calc(var(--u) * 1.5), 3cqw);
+  color: var(--muted);
+}
+
+/* ---------- Lobby ---------- */
+
+.lobby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3.4vh;
+  width: 100%;
+  animation: stage-in 0.45s ease-out both;
+}
+
+.lobby-join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 4);
+  width: 100%;
+}
+
+.qr-card {
+  flex: none;
+  width: min(42vh, 36cqw);
+  aspect-ratio: 1;
+  padding: 1.2vh;
+  border: max(3px, calc(var(--u) * 0.3)) solid var(--gold);
+  border-radius: 2.4vh;
+  background: #fff;
+  box-shadow:
+    0 0 0 max(2px, calc(var(--u) * 0.16)) rgba(255, 240, 184, 0.5),
+    0 0 6vh rgba(255, 207, 74, 0.35),
+    0 2vh 5vh rgba(3, 1, 18, 0.6);
+}
+
+.qr-card svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lobby-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2vh;
+  min-width: 0;
+  text-align: left;
+}
+
+.lobby-side h1 {
+  font-size: min(calc(var(--u) * 5.4), 8cqw);
+  line-height: 1.05;
+}
+
+.lobby-steps {
+  margin: 0;
+  padding-left: 1.3em;
+  font-size: min(calc(var(--u) * 1.9), 3cqw);
+  line-height: 1.5;
+}
+
+.join-url {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: calc(var(--u) * 1.2);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.warn {
+  max-width: 46vh;
+  font-size: calc(var(--u) * 1.3);
+  color: var(--bad);
+}
+
+/* The rules in three pictures. */
+.how-to {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--u) * 1.2);
+  width: min(100%, calc(var(--u) * 96));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how-to li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1vh;
+  padding: 1.8vh calc(var(--u) * 1.4) 2vh;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 1.4);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  text-align: center;
+}
+
+.how-text {
+  min-width: 0;
+  color: var(--muted);
+  font-size: min(calc(var(--u) * 1.35), 2.3cqw);
+  line-height: 1.3;
+}
+
+.how-text strong {
+  display: block;
+  margin-bottom: 0.2em;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.45em;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+/* The picture on each rule: an icon, or three small blocks of each size side by side on the ground. */
+.how-icon,
+.how-blocks {
+  --unit: min(calc(var(--u) * 1.25), 2.2cqw);
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: calc(var(--unit) * 0.16);
+  height: calc(var(--unit) * 3);
+}
+
+.how-icon {
+  align-items: center;
+  font-size: calc(var(--unit) * 2.6);
+  line-height: 1;
+}
+
+.how-blocks .block {
+  width: calc(var(--unit) * 1.7);
+}
+
+/* On a tall, narrow screen the code goes above the words, and the three rules stack. */
+@media (max-aspect-ratio: 13 / 10) {
+  @container (max-width: 640px) {
+    .lobby-join {
+      flex-direction: column;
+      gap: 2.4vh;
+    }
+
+    .qr-card {
+      width: min(30vh, 62cqw);
+    }
+
+    .lobby-side {
+      align-items: center;
+      text-align: center;
+    }
+
+    .lobby-steps {
+      padding-left: 0;
+      list-style-position: inside;
+    }
+
+    .how-to {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1vh;
+    }
+
+    .how-to li {
+      flex-direction: row;
+      gap: calc(var(--u) * 1.4);
+      padding-block: 0.9vh;
+      text-align: left;
+    }
+  }
+}
+
+/* ---------- The wheel on the stage, with what it means beside it ---------- */
 
 .stage-wheel {
   flex-direction: row;
@@ -263,7 +1118,7 @@
 
 .wheel-tv {
   flex: none;
-  width: min(64vh, 50cqw);
+  width: min(66vh, 50cqw);
 }
 
 .wheel-side {
@@ -274,6 +1129,28 @@
   min-width: 0;
   max-width: 42cqw;
   text-align: left;
+}
+
+.wheel-side h1 {
+  font-size: min(calc(var(--u) * 4.2), 5.2cqw);
+}
+
+.wheel-side .callout {
+  font-size: min(calc(var(--u) * 2.8), 3.7cqw);
+}
+
+/* "or challenge", with the challenges the player has left. */
+.challenge-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.45em 1.1em;
+  border: 1px solid rgba(251, 113, 133, 0.6);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(251, 113, 133, 0.26), rgba(251, 113, 133, 0.1));
+  font-size: min(calc(var(--u) * 1.7), 3cqw);
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 /* Sized so the longest name (Entertainment) fits beside the wheel on any screen. */
@@ -299,13 +1176,22 @@
   }
 
   .wheel-tv {
-    width: min(50vh, 78cqw);
+    width: min(48vh, 78cqw);
   }
 
   .wheel-side {
     align-items: center;
+    gap: 1.6vh;
     max-width: none;
     text-align: center;
+  }
+
+  .wheel-side h1 {
+    font-size: min(calc(var(--u) * 4.2), 7.4cqw);
+  }
+
+  .wheel-side .callout {
+    font-size: min(calc(var(--u) * 2.8), 5.6cqw);
   }
 
   /* Under the wheel there is the whole width, so the name can be bigger. */
@@ -314,7 +1200,7 @@
   }
 }
 
-/* Player's Choice and Family's Choice */
+/* ---------- Player's Choice and Family's Choice ---------- */
 
 .stage-choice {
   width: 100%;
@@ -323,37 +1209,55 @@
 .category-board {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: calc(var(--u) * 1);
+  gap: calc(var(--u) * 1.1);
   width: min(100%, calc(var(--u) * 92));
 }
 
+/* Each category as a glossy tile in its color. */
 .category-chip {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0.5vh;
-  padding: 1.4vh calc(var(--u) * 0.6);
-  border: 3px solid var(--border);
-  border-radius: calc(var(--u) * 1.1);
-  background: var(--surface);
-  font-size: min(calc(var(--u) * 1.5), 2.6cqw);
+  min-height: 15vh;
+  padding: 1.4vh calc(var(--u) * 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: calc(var(--u) * 1.2);
+  background: linear-gradient(180deg, var(--cat-hi) 0%, var(--cat) 48%, var(--cat-lo) 100%);
+  box-shadow:
+    inset 0 0.3vh 0 rgba(255, 255, 255, 0.5),
+    inset 0 -0.8vh 1.2vh rgba(0, 0, 0, 0.24),
+    0 0.8vh 2vh rgba(3, 1, 18, 0.5);
+  color: #fff;
+  font-size: min(calc(var(--u) * 1.6), 2.5cqw);
   font-weight: 800;
   line-height: 1.15;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .category-chip .category-icon {
   margin: 0;
-  font-size: 2em;
+  font-size: 2.2em;
+  filter: drop-shadow(0 0.06em 0.1em rgba(0, 0, 0, 0.4));
 }
 
 .category-chip small {
   font-size: 0.75em;
-  color: var(--muted);
+  font-weight: 700;
 }
 
+/* The category of the player's last turn is not on offer. */
 .category-chip.is-out {
-  border-style: dashed;
-  opacity: 0.4;
+  border: 2px dashed var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+  color: var(--muted);
+  text-shadow: none;
+}
+
+.category-chip.is-out .category-icon {
+  filter: grayscale(1) opacity(0.5);
 }
 
 .vote-status {
@@ -369,7 +1273,7 @@
 }
 
 .clock-vote .clock-number {
-  font-size: 4.4vh;
+  font-size: 4.6vh;
 }
 
 .voters {
@@ -379,444 +1283,468 @@
 }
 
 .voter {
-  padding: 0.7vh calc(var(--u) * 1.4);
-  border: 3px solid var(--player);
+  padding: 0.6vh calc(var(--u) * 1.4);
+  border: max(2px, calc(var(--u) * 0.16)) solid var(--player);
   border-radius: 999px;
   color: var(--player);
   font-size: calc(var(--u) * 1.6);
-  font-weight: 900;
-  opacity: 0.6;
+  font-weight: 800;
+  opacity: 0.65;
 }
 
 .voter.has-voted {
   background: var(--player);
-  color: #0b1020;
+  color: #14092b;
   opacity: 1;
 }
 
 .choice-note {
-  font-size: calc(var(--u) * 1.7);
+  font-size: min(calc(var(--u) * 1.6), 3cqw);
   font-weight: 700;
   color: var(--muted);
 }
 
+/* ---------- Picking a block: Easy, Medium or Hard ---------- */
 
-/* Lobby */
+.stage-difficulty {
+  gap: 2.2vh;
+}
 
-.lobby {
+.difficulty-options {
+  --unit: min(5.2vh, 7cqw);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  gap: calc(var(--u) * 4);
-  width: 100%;
+  gap: min(calc(var(--u) * 3), 4cqw);
 }
 
-.qr-card {
-  flex: none;
-  width: min(52vh, 40cqw);
-  aspect-ratio: 1;
-  padding: 1.2vh;
-  border-radius: 2vh;
-  background: #fff;
-}
-
-.qr-card svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.lobby-side {
+.difficulty-option {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2.4vh;
-  min-width: 0;
+  align-items: center;
+  gap: 0.3vh;
+  color: var(--muted);
+  font-size: min(calc(var(--u) * 1.5), 2.8cqw);
 }
 
-.lobby-side h1 {
-  font-size: min(calc(var(--u) * 3.8), 6.2cqw);
-  font-weight: 900;
+.difficulty-option .block {
+  width: calc(var(--unit) * 2.5);
+  margin-bottom: 1vh;
+}
+
+.difficulty-option strong {
+  color: var(--d);
+  font-family: var(--font-display);
+  font-size: 1.7em;
+  font-weight: 400;
   line-height: 1.1;
 }
 
-.lobby-steps {
-  margin: 0;
-  padding-left: 1.3em;
-  font-size: min(calc(var(--u) * 1.9), 3cqw);
-  line-height: 1.5;
-}
-
-.join-url {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: calc(var(--u) * 1.2);
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.warn {
-  max-width: 46vh;
-  font-size: calc(var(--u) * 1.3);
-  color: var(--bad);
-}
-
-.lobby-note {
-  font-size: calc(var(--u) * 1.6);
-  color: var(--muted);
-}
-
-@container (max-width: 640px) {
-  .lobby {
-    flex-direction: column;
-    gap: 3vh;
-  }
-
-  .qr-card {
-    width: min(38vh, 70cqw);
-  }
-
-  .lobby-side {
-    align-items: center;
-    text-align: center;
-  }
-
-  .lobby-side h1 {
-    font-size: calc(var(--u) * 3.8);
-  }
-
-  .lobby-steps {
-    padding-left: 0;
-    list-style-position: inside;
-    font-size: calc(var(--u) * 1.9);
-  }
-}
-
-/* The climb: a lane for each player, Start at the bottom, the Top at the top. */
-
-.climb {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  gap: calc(var(--u) * 0.7);
-}
-
-.climb-scale {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  width: calc(var(--u) * 4.2);
-}
-
-.climb-scale-steps {
-  position: relative;
-  flex: 1;
-}
-
-.climb-label {
-  position: absolute;
-  right: 0;
-  bottom: calc(var(--step) * 100% / var(--rows));
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  height: calc(100% / var(--rows));
-  font-size: calc(var(--u) * 1.05);
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.climb-label.is-top {
-  color: var(--gold);
-}
-
-.climb-lanes {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  justify-content: center;
-  gap: calc(var(--u) * 0.6);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.climb-empty {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  margin-bottom: calc(var(--u) * 6.4);
-  padding: calc(var(--u) * 2);
-  border: 2px dashed var(--border);
-  border-radius: calc(var(--u) * 1.1);
-  color: var(--muted);
-  font-size: calc(var(--u) * 1.5);
-  text-align: center;
-}
-
-.lane {
-  /* Names size themselves to the lane's width (cqw units). */
-  flex: 1;
-  min-width: 0;
-  max-width: calc(var(--u) * 11);
-  display: flex;
-  flex-direction: column;
-  container-type: inline-size;
-}
-
-.lane-track {
-  /* A token's size: fits the lane's width, and is a little taller than one step so it reads from across the room. */
-  --size: min(74cqw, calc(100cqh / var(--rows) * 1.15));
-  position: relative;
-  flex: 1;
-  border-radius: calc(var(--u) * 1.1);
-  background: repeating-linear-gradient(
-    to top,
-    rgba(255, 255, 255, 0.055) 0 calc(100% / var(--rows)),
-    rgba(255, 255, 255, 0.02) calc(100% / var(--rows)) calc(200% / var(--rows))
-  );
-  container-type: size;
-}
-
-.lane-track::before {
-  /* Tinted with the player's color while it is their turn. */
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--player);
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-
-.lane.is-up .lane-track {
-  box-shadow: inset 0 0 0 3px var(--player);
-}
-
-.lane.is-up .lane-track::before {
-  opacity: 0.14;
-}
-
-.lane-summit {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: calc(100% / var(--rows));
-  border-top: 3px solid var(--gold);
-  border-bottom: 3px dashed rgba(251, 191, 36, 0.75);
-  border-radius: calc(var(--u) * 1.1) calc(var(--u) * 1.1) 0 0;
-  background: linear-gradient(180deg, rgba(251, 191, 36, 0.26), rgba(251, 191, 36, 0.03));
-}
-
-.lane-fill {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: calc(var(--size) * 0.42);
-  height: calc((var(--step) + 0.5) * 100% / var(--rows));
-  translate: -50% 0;
-  border-radius: 999px 999px 0 0;
-  background: var(--player);
-  opacity: 0.5;
-  transition: height 1s cubic-bezier(0.3, 0.8, 0.3, 1);
-}
-
-.lane-token {
-  position: absolute;
-  bottom: calc((var(--step) + 0.5) * 100% / var(--rows));
-  left: 50%;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: var(--size);
-  height: var(--size);
-  translate: -50% 50%;
-  border-radius: 50%;
-  background: var(--player);
-  box-shadow: 0 0.5vh 1.4vh rgba(0, 0, 0, 0.5);
-  color: #0b1020;
-  font-size: calc(var(--size) * 0.4);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  transition:
-    bottom 1s cubic-bezier(0.3, 0.8, 0.3, 1),
-    scale 0.3s ease;
-}
-
-.lane.is-up .lane-token {
-  scale: 1.08;
-  box-shadow:
-    0 0 0 calc(var(--size) * 0.06) #fff,
-    0 0 calc(var(--size) * 0.5) var(--player);
-}
-
-/* A dropped phone: a hollow, dashed token, still in the player's color. */
-.lane.is-offline .lane-token {
-  border: calc(var(--size) * 0.06) dashed var(--player);
-  background: var(--bg-2);
-  box-shadow: none;
-  color: var(--player);
-}
-
-.lane.is-offline .lane-fill {
-  opacity: 0.2;
-}
-
-/* A player who left the game: their lane fades until they rejoin. */
-.lane.is-away .lane-track,
-.lane.is-away .lane-name {
-  opacity: 0.4;
-}
-
-.lane.is-winner .lane-token {
-  animation: winner-bounce 0.9s ease-in-out infinite alternate;
-}
-
-.lane-crown {
-  position: absolute;
-  top: calc(var(--size) * -0.45);
-  left: 50%;
-  translate: -50% 0;
-  font-size: calc(var(--size) * 0.5);
-  line-height: 1;
-}
-
-.lane-token.is-missed {
-  animation: miss-shake 0.7s ease-in-out 0.2s 1;
-}
-
-@keyframes winner-bounce {
-  to {
-    transform: translateY(-14%);
-  }
-}
-
-@keyframes miss-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-14%);
-  }
-  40% {
-    transform: translateX(11%);
-  }
-  60% {
-    transform: translateX(-7%);
-  }
-  80% {
-    transform: translateX(4%);
-  }
-}
-
-/* While a question is live: a dashed ring where a right answer takes the player. */
-
-.lane-goal {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.lane-reach {
-  position: absolute;
-  bottom: calc((var(--step) + 0.5) * 100% / var(--rows));
-  left: 50%;
-  height: calc((var(--target) - var(--step)) * 100% / var(--rows));
-  translate: -50% 0;
-  border-left: calc(var(--size) * 0.06) dashed var(--player);
+.difficulty-option small {
+  font-size: 0.9em;
+  font-weight: 700;
+  color: var(--text);
   opacity: 0.8;
 }
 
-.lane-target {
-  position: absolute;
-  bottom: calc((var(--target) + 0.5) * 100% / var(--rows));
-  left: 50%;
-  display: grid;
-  place-items: center;
-  width: var(--size);
-  height: var(--size);
-  translate: -50% 50%;
-  border: calc(var(--size) * 0.06) dashed var(--player);
-  border-radius: 50%;
-  background: rgba(11, 18, 38, 0.8);
-  color: var(--player);
-  font-size: calc(var(--size) * 0.3);
-  font-weight: 900;
-  animation: goal-pulse 1.2s ease-in-out infinite alternate;
-}
+/* ---------- A block drawn large on the stage ---------- */
 
-@keyframes goal-pulse {
-  from {
-    scale: 0.92;
-  }
-  to {
-    scale: 1.04;
-  }
-}
-
-/* Under each lane: the player's name, and a tag for who is up, who reads, or who dropped. */
-
-.lane-footer {
-  flex: none;
+.stage-block {
+  --unit: min(7.6vh, 8.5cqw);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(var(--u) * 0.35);
-  height: calc(var(--u) * 6.4);
-  padding-top: calc(var(--u) * 0.8);
-  text-align: center;
+  gap: 0.6vh;
 }
 
-.lane-name {
-  display: -webkit-box;
-  max-width: 100%;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  color: var(--player);
-  font-size: min(calc(var(--u) * 1.45), calc(100cqw / (var(--word) * 0.7)));
-  font-weight: 900;
-  line-height: 1.1;
+.stage-block .block {
+  width: calc(var(--unit) * 2.4);
+  margin-bottom: 0.8vh;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 calc(var(--unit) * -0.12) calc(var(--unit) * 0.18) rgba(0, 0, 0, 0.3),
+    0 1vh 4vh color-mix(in srgb, var(--cat) 60%, transparent);
+  animation: block-float 2.4s ease-in-out infinite alternate;
 }
 
-.lane-tag {
-  padding: 0.2em 0.65em;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: calc(var(--u) * 0.85);
-  font-weight: 900;
-  letter-spacing: 0.08em;
+@keyframes block-float {
+  to {
+    translate: 0 -0.8vh;
+  }
+}
+
+.stage-block-note {
+  font-size: calc(var(--u) * 1.15);
+  font-weight: 800;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stage-block-name {
+  font-family: var(--font-display);
+  font-size: min(calc(var(--u) * 2.3), 4.2cqw);
+  line-height: 1.15;
   white-space: nowrap;
 }
 
-.tag-up {
-  background: var(--player);
-  color: #0b1020;
+.stage-block-size {
+  color: var(--d);
+  font-size: min(calc(var(--u) * 1.6), 3cqw);
+  font-weight: 800;
 }
 
-.tag-reads {
-  background: #e2e8ff;
-  color: #0b1020;
+/* ---------- The question clock ---------- */
+
+.stage-answer {
+  gap: 2.2vh;
 }
 
-.tag-offline {
-  background: #7f1d1d;
+.answer-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(calc(var(--u) * 6), 7cqw);
+}
+
+.clock-tv {
+  width: min(36vh, 34cqw);
+  height: min(36vh, 34cqw);
+}
+
+.clock-tv .clock-number {
+  font-size: min(14vh, 13cqw);
+}
+
+.time-up-icon {
+  display: grid;
+  place-items: center;
+  width: min(36vh, 34cqw);
+  height: min(36vh, 34cqw);
+  font-size: min(20vh, 19cqw);
+  animation: time-up-ring 0.5s ease-in-out 4 alternate;
+}
+
+@keyframes time-up-ring {
+  from {
+    rotate: -9deg;
+  }
+  to {
+    rotate: 9deg;
+  }
+}
+
+/* ---------- A challenge ---------- */
+
+.stage-challenge {
+  gap: 2vh;
+  width: 100%;
+}
+
+.challenge-banner {
+  background: linear-gradient(180deg, #fff 0%, #fecdd3 30%, #fb7185 62%, #e11d48 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  font-family: var(--font-display);
+  font-size: min(calc(var(--u) * 5), 8cqw);
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  filter: drop-shadow(0 0.06em 0 rgba(4, 2, 20, 0.6)) drop-shadow(0 0 0.5em rgba(244, 63, 94, 0.55));
+}
+
+.challenge-banner > span {
+  -webkit-text-fill-color: initial;
+  color: initial;
+}
+
+/* Who is after the block, the block, and whose it is. */
+.versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(calc(var(--u) * 4.4), 6cqw);
+  width: 100%;
+}
+
+.fighter {
+  flex: 1;
+  min-width: 0;
+  max-width: calc(var(--u) * 20);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8vh;
+}
+
+.fighter .avatar {
+  font-size: min(calc(var(--u) * 3.3), 5.4cqw);
+  box-shadow:
+    inset 0 0.1em 0 rgba(255, 255, 255, 0.55),
+    inset 0 -0.16em 0.3em rgba(0, 0, 0, 0.28),
+    0 0 0 0.11em rgba(255, 255, 255, 0.92),
+    0 0 1.3em 0.2em var(--player);
+}
+
+.fighter-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--player);
+  font-family: var(--font-display);
+  font-size: min(calc(var(--u) * 2.4), 4.4cqw);
+  font-weight: 400;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fighter-role {
+  padding: 0.2em 0.8em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  font-size: min(calc(var(--u) * 1.15), 2.4cqw);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.stage-challenge .stage-block {
+  --unit: min(6.2vh, 7cqw);
+  flex: none;
+}
+
+.challenge-clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 2.2);
+  max-width: 100%;
+  text-align: left;
+}
+
+.challenge-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8vh;
+  min-width: 0;
+}
+
+.clock-side {
+  width: min(17vh, 20cqw);
+  height: min(17vh, 20cqw);
+}
+
+.clock-side .clock-number {
+  font-size: min(6.8vh, 8cqw);
+}
+
+.stage-challenge .time-up-icon {
+  flex: none;
+  width: min(17vh, 20cqw);
+  height: min(17vh, 20cqw);
+  font-size: min(11vh, 13cqw);
+}
+
+/* "CHALLENGE!" bursts over the stage for a moment when a challenge starts. */
+.challenge-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1vh;
+  background: radial-gradient(60% 60% at 50% 50%, rgba(190, 18, 60, 0.92) 0%, rgba(76, 5, 25, 0.9) 60%, rgba(20, 4, 30, 0.82) 100%);
+  animation: splash-screen 1.9s ease-in both;
+  pointer-events: none;
+}
+
+.challenge-splash-icon {
+  font-size: min(calc(var(--u) * 11), 20cqw);
+  line-height: 1;
+  animation: splash-icon 1.9s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.challenge-splash-word {
   color: #fff;
+  font-family: var(--font-display);
+  font-size: min(calc(var(--u) * 10), 15cqw);
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-shadow:
+    0 0.06em 0 #4c0519,
+    0 0 0.5em rgba(255, 255, 255, 0.6);
+  animation: splash-word 1.9s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
 
-.tag-away {
-  background: #3b4370;
-  color: #fff;
+@keyframes splash-screen {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 
-.tag-winner {
-  background: var(--gold);
-  color: #1d1400;
+@keyframes splash-icon {
+  0% {
+    transform: scale(0.2) rotate(-40deg);
+  }
+  22%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
 }
 
+@keyframes splash-word {
+  0% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+  22% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1.06) rotate(-1.5deg);
+  }
+  38%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/* ---------- The answer ---------- */
+
+.stage-reveal {
+  gap: 2.4vh;
+}
+
+.stage-reveal .verdict {
+  font-size: min(calc(var(--u) * 7.4), 12cqw);
+  animation: verdict-pop 0.6s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+
+.is-correct .verdict {
+  text-shadow:
+    0 0.055em 0 rgba(4, 2, 20, 0.55),
+    0 0 0.8em rgba(74, 222, 128, 0.6);
+}
+
+.is-wrong .verdict {
+  text-shadow:
+    0 0.055em 0 rgba(4, 2, 20, 0.55),
+    0 0 0.8em rgba(251, 113, 133, 0.5);
+}
+
+@keyframes verdict-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+.answer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8vh;
+  max-width: 100%;
+  padding: 2vh calc(var(--u) * 3.4) 2.4vh;
+  border: max(2px, calc(var(--u) * 0.16)) solid var(--gold);
+  border-radius: calc(var(--u) * 1.6);
+  background: linear-gradient(180deg, rgba(255, 207, 74, 0.2) 0%, rgba(255, 207, 74, 0.05) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 0 4vh rgba(255, 207, 74, 0.22);
+}
+
+.answer-card strong {
+  color: var(--gold-hi);
+  font-family: var(--font-display);
+  font-size: min(calc(var(--u) * 4), 7cqw);
+  font-weight: 400;
+  line-height: 1.15;
+  text-shadow: 0 0.055em 0 rgba(4, 2, 20, 0.55);
+}
+
+/* What the answer did to the towers, with the block that was won. */
+.outcome {
+  --unit: min(4.4vh, 6cqw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 1.6);
+  max-width: 100%;
+}
+
+.outcome .block {
+  width: calc(var(--unit) * 2.2);
+  animation: verdict-pop 0.6s cubic-bezier(0.3, 1.7, 0.5, 1) 0.25s both;
+}
+
+.outcome .hint {
+  text-align: left;
+}
+
+/* ---------- The winner ---------- */
+
+.stage-finished {
+  gap: 2.2vh;
+}
+
+.trophy {
+  position: relative;
+  font-size: min(calc(var(--u) * 13), 26cqw);
+  filter: drop-shadow(0 0 0.35em rgba(255, 207, 74, 0.75));
+  animation: trophy-rise 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes trophy-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6vh) scale(0.4) rotate(-14deg);
+  }
+}
+
+.stage-finished h1 {
+  font-size: min(calc(var(--u) * 6.4), 10cqw);
+}
+
+.stage-finished .btn-start {
+  margin-top: 1vh;
+}
+
+/* People who ask their device for less motion get the towers and stage without the moving decoration. */
+@media (prefers-reduced-motion: reduce) {
+  .lanes::after,
+  .stage,
+  .lobby,
+  .btn-start.is-ready,
+  .stage-block .block,
+  .tower-ghost.is-live,
+  .block.is-at-stake,
+  .lane.is-defending .lane-rail,
+  .lane.is-up .tower-top .avatar,
+  .lane.is-winner .tower-top,
+  .lane.is-gaining .tower-top {
+    animation: none;
+  }
+
+  .challenge-splash,
+  .tower-ghost.is-won,
+  .tower-ghost.is-missed {
+    display: none;
+  }
+}
