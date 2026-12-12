@@ -5,8 +5,9 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { canChallenge, difficultyLabel } from '../../../shared/config';
 import type { Block, PhoneView, PlayerInfo } from '../../../shared/types';
+import { Icon } from '../icons';
 import { socket } from '../socket';
-import { BlockView, CATEGORY_ICONS, categoryStyle, cx, findPlayer, Name, Pips } from '../ui';
+import { BlockView, CATEGORY_ICONS, categoryStyle, cx, findPlayer, marbleStyle, Name, Pips } from '../ui';
 import { keepScreenAwake } from '../wakeLock';
 import { blockPhrase, PlayerAvatar } from './parts';
 
@@ -55,10 +56,10 @@ export function ChallengePicker({ view, onBack }: { view: PhoneView; onBack: () 
     <div className="challenge">
       <div className="challenge-head">
         <button className="btn back-button" onClick={onBack}>
-          <span aria-hidden="true">‹</span> Back
+          <Icon name="back" /> Back
         </button>
         <h2>
-          <span aria-hidden="true">⚔️</span> Challenge
+          <Icon name="swords" /> Challenge
         </h2>
         <Pips left={me.challengesLeft} total={challengesPerGame} />
       </div>
@@ -66,10 +67,10 @@ export function ChallengePicker({ view, onBack }: { view: PhoneView; onBack: () 
         Pick a block from a taller tower. Answer a question in its category and difficulty, and the block is yours.
       </p>
       {choice && <p className="challenge-gone">That block is no longer there. Pick another one.</p>}
-      {targets.length === 0 && <p className="challenge-empty glass">No taller tower to challenge right now.</p>}
+      {targets.length === 0 && <p className="challenge-empty plate">No taller tower to challenge right now.</p>}
 
       {targets.map((player) => (
-        <section key={player.id} className="target glass" aria-label={`${player.name}'s tower`}>
+        <section key={player.id} className="target plate" aria-label={`${player.name}'s tower`}>
           <div className="target-head">
             <PlayerAvatar view={view} id={player.id} />
             <strong className="target-name">
@@ -86,14 +87,14 @@ export function ChallengePicker({ view, onBack }: { view: PhoneView; onBack: () 
                 key={candidate.id}
                 className={cx('block', 'challenge-block', `d-${candidate.difficulty}`)}
                 data-block-id={candidate.id}
-                style={{ ...categoryStyle(candidate.category), '--size': candidate.size } as CSSProperties}
+                style={{ ...categoryStyle(candidate.category), ...marbleStyle(candidate.id), '--size': candidate.size } as CSSProperties}
                 onClick={() => {
                   keepScreenAwake();
                   setChoice({ targetId: player.id, blockId: candidate.id });
                 }}
               >
-                <span className="block-icon" aria-hidden="true">
-                  {CATEGORY_ICONS[candidate.category]}
+                <span className="block-icon">
+                  <Icon name={CATEGORY_ICONS[candidate.category]} />
                 </span>
                 <span className="block-label">{candidate.category}</span>
                 <span className="block-worth">
@@ -124,7 +125,7 @@ function ConfirmChallenge(props: {
   return (
     <div className="center-stack challenge-confirm">
       <p className="challenge-title">
-        <span aria-hidden="true">⚔️</span> Challenge
+        <Icon name="swords" /> Challenge
       </p>
       <div className="stake">
         <BlockView block={block} label />
@@ -132,7 +133,7 @@ function ConfirmChallenge(props: {
       <h1>
         Challenge <Name player={target} /> for this block?
       </h1>
-      <div className="challenge-terms glass">
+      <div className="challenge-terms plate">
         <p>{phrase.charAt(0).toUpperCase() + phrase.slice(1)} question.</p>
         <p>
           <b className="is-right">Right:</b> your tower +{block.size}, {target.name}'s −{block.size}.
@@ -151,7 +152,7 @@ function ConfirmChallenge(props: {
               : `This uses 1 of your ${me.challengesLeft} challenges.`}
         </span>
       </p>
-      <button className="btn btn-primary btn-big" disabled={sent} onClick={props.onConfirm}>
+      <button className="btn btn-duel btn-big" disabled={sent} onClick={props.onConfirm}>
         Challenge!
       </button>
       <button className="btn btn-big btn-quiet" disabled={sent} onClick={props.onBack}>

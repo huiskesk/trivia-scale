@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { difficultyLabel } from '../../../shared/config';
 import type { PhoneView, Ruling } from '../../../shared/types';
+import { Icon } from '../icons';
 import { socket } from '../socket';
 import { CategoryName, Clock, cx, findPlayer, Name } from '../ui';
 import { keepScreenAwake } from '../wakeLock';
@@ -34,7 +35,7 @@ export function ReaderCard({ view, clockOffset }: { view: PhoneView; clockOffset
     <div className="reader">
       {challenge && (
         <p className="challenge-banner">
-          <span aria-hidden="true">⚔️</span>
+          <Icon name="swords" />
           <span>
             Challenge: <Name player={player} /> is after{' '}
             {/* With two players, the reader is the one whose block is at stake. */}
@@ -76,7 +77,7 @@ export function ReaderCard({ view, clockOffset }: { view: PhoneView; clockOffset
           <span>{timeUp ? "time's up" : 'to answer'}</span>
         </div>
       </div>
-      <p className="reader-question glass">{card.question}</p>
+      <p className="reader-question plate">{card.question}</p>
       <div className="reader-answer">
         <span className="label">Answer</span>
         <strong>{card.answer}</strong>

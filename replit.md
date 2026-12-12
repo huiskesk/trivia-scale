@@ -31,4 +31,6 @@ Publishing is separate from running the workspace; preserve the existing deploym
 
 ## Look and fonts
 
-The fonts (Lilita One, Outfit) are files in `client/src/fonts/`, not npm packages or web links. Do not add font packages or change `package.json` or `package-lock.json` for them.
+The look is an old book about Roman building: parchment, ink, gold leaf, marble blocks and a brass wheel. Keep new screens in that style (see "The look" in README.md).
+
+The fonts (Cinzel, EB Garamond) are files in `client/src/fonts/`, and the paper and marble textures are files in `client/src/textures/`. They are not npm packages or web links. Do not add font packages or change `package.json` or `package-lock.json` for them. Icons are drawn in `client/src/icons.tsx`; do not use emoji.

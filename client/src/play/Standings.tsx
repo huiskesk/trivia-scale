@@ -24,7 +24,7 @@ export function Standings({ view, ranked = false }: { view: PhoneView; ranked?: 
 
   return (
     <section
-      className="standings glass"
+      className="standings plate"
       aria-label="Everyone's towers"
       style={{ '--cells': cells, '--goal': trackLength, '--name-letters': nameLetters } as CSSProperties}
     >

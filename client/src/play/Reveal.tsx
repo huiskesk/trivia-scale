@@ -3,8 +3,9 @@
 
 import type { ReactNode } from 'react';
 import type { PhoneView } from '../../../shared/types';
+import { Icon } from '../icons';
 import { socket } from '../socket';
-import { BlockView, Confetti, cx, findPlayer, Name } from '../ui';
+import { BlockView, Confetti, cx, findPlayer, initials, Laurels, Name } from '../ui';
 import { blockPhrase } from './parts';
 import { Standings } from './Standings';
 
@@ -25,7 +26,9 @@ export function Reveal({ view }: { view: PhoneView }) {
   const reachedTop = won !== null && to >= trackLength;
   const change = (before: number | null, after: number | null) => (
     <b>
-      {before ?? 0} → {after ?? 0}
+      {before ?? 0} <Icon name="arrow" />
+      {/* Screen readers skip the arrow, so they are told "to" instead. */}
+      <span className="spoken"> to </span> {after ?? 0}
     </b>
   );
   const topLine = (
@@ -118,7 +121,7 @@ export function Reveal({ view }: { view: PhoneView }) {
         <p className={challenge ? 'challenge-title' : 'kicker'}>
           {challenge ? (
             <>
-              <span aria-hidden="true">⚔️</span> Challenge
+              <Icon name="swords" /> Challenge
             </>
           ) : isUp ? (
             'Your answer'
@@ -130,7 +133,7 @@ export function Reveal({ view }: { view: PhoneView }) {
           )}
         </p>
         <h1 className="verdict">{correct ? 'Correct!' : 'Not quite'}</h1>
-        <p className="reveal-answer glass">
+        <p className="reveal-answer plate">
           <span className="label">The answer:</span> <strong>{turn.answer}</strong>
         </p>
         {/* A block just won drops in. One that a challenge failed to take is faded, except on its owner's phone. */}
@@ -150,6 +153,8 @@ export function Reveal({ view }: { view: PhoneView }) {
 export function Finished({ view }: { view: PhoneView }) {
   const winner = findPlayer(view, view.winnerId);
   const iWon = view.winnerId === view.me?.id;
+  /** The letters on the winner's token. */
+  const winnerMark = initials(view.players.map((player) => player.name))[view.players.findIndex((player) => player.id === view.winnerId)];
   return (
     <div className="watching finished">
       {iWon && (
@@ -158,9 +163,14 @@ export function Finished({ view }: { view: PhoneView }) {
         </div>
       )}
       <div className="center-stack watching-main">
-        <div className="trophy" aria-hidden="true">
-          🏆
-        </div>
+        {/* The winner's token inside a laurel wreath. */}
+        {winner ? (
+          <Laurels player={winner} mark={winnerMark ?? '?'} className="trophy" />
+        ) : (
+          <div className="trophy" aria-hidden="true">
+            <Icon name="laurel" />
+          </div>
+        )}
         <h1>
           {iWon ? (
             'You win!'

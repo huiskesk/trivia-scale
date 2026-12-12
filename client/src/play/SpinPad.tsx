@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { canChallenge } from '../../../shared/config';
 import type { PhoneView } from '../../../shared/types';
+import { Icon } from '../icons';
 import { socket } from '../socket';
 import { cx, findPlayer, Name, Pips } from '../ui';
 import { keepScreenAwake } from '../wakeLock';
@@ -74,7 +75,7 @@ export function SpinPad({ view, clockOffset }: { view: PhoneView; clockOffset: n
           </button>
           {challengesOn && !usedUp && (
             <button
-              className="btn challenge-button"
+              className="btn btn-duel challenge-button"
               disabled={flicked || !hasTarget}
               onClick={() => {
                 keepScreenAwake();
@@ -82,7 +83,7 @@ export function SpinPad({ view, clockOffset }: { view: PhoneView; clockOffset: n
               }}
             >
               <span>
-                <span aria-hidden="true">⚔️</span> Challenge
+                <Icon name="swords" /> Challenge
               </span>
               <Pips left={challengesLeft} total={perGame} />
             </button>

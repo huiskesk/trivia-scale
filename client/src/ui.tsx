@@ -3,15 +3,46 @@
 import { useEffect, useMemo, useReducer, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { difficultyLabel, FAMILYS_CHOICE, PLAYERS_CHOICE, type Category, type Wedge } from '../../shared/config';
 import type { Block, PlayerInfo, PublicView } from '../../shared/types';
+import { Icon, type IconName } from './icons';
 
 /** Joins class names, skipping empty ones. */
 export function cx(...names: Array<string | false | null | undefined>): string {
   return names.filter(Boolean).join(' ');
 }
 
+/** A number in Roman numerals (4 → IV), for the marks on the towers' scale and the turn count. */
+export function roman(value: number): string {
+  const parts: Array<[number, string]> = [
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  // Roman numerals have no zero and no fractions: anything else is shown as it is.
+  if (!Number.isInteger(value) || value < 1 || value > 3999) return String(value);
+  let left = value;
+  let numeral = '';
+  for (const [amount, letters] of parts) {
+    while (left >= amount) {
+      numeral += letters;
+      left -= amount;
+    }
+  }
+  return numeral;
+}
+
 /** Lets CSS use a player's color as var(--player). */
 export function playerStyle(color: string | undefined): CSSProperties {
-  return { '--player': color ?? '#a7b1d8' } as CSSProperties;
+  return { '--player': color ?? '#6a5843' } as CSSProperties;
 }
 
 export function findPlayer(view: PublicView, id: string | null | undefined): PlayerInfo | undefined {
@@ -28,48 +59,50 @@ export function Name({ player }: { player: PlayerInfo | undefined }) {
 }
 
 /** An icon for each category, so it can be recognized from across the room. */
-export const CATEGORY_ICONS: Record<Category, string> = {
-  History: '🏛️',
-  Geography: '🌍',
-  Science: '🔬',
-  Literature: '📚',
-  Philosophy: '🦉',
-  'Art & Music': '🎨',
-  Sports: '🏅',
-  Automotive: '🚗',
-  Technology: '💻',
-  Entertainment: '🎬',
+export const CATEGORY_ICONS: Record<Category, IconName> = {
+  History: 'temple',
+  Geography: 'globe',
+  Science: 'flask',
+  Literature: 'book',
+  Philosophy: 'owl',
+  'Art & Music': 'lyre',
+  Sports: 'medal',
+  Automotive: 'car',
+  Technology: 'cog',
+  Entertainment: 'masks',
 };
 
 /** Icons for every wedge of the wheel: the categories, plus the two choice wedges. */
-export const WEDGE_ICONS: Record<Wedge, string> = {
+export const WEDGE_ICONS: Record<Wedge, IconName> = {
   ...CATEGORY_ICONS,
-  [PLAYERS_CHOICE]: '🙋',
-  [FAMILYS_CHOICE]: '👪',
+  [PLAYERS_CHOICE]: 'player',
+  [FAMILYS_CHOICE]: 'family',
 };
 
 /**
  * Each category's color as [light, main, dark]: blocks and buttons shade from light at the top to
- * dark at the bottom. The ten hues are spread round the color wheel so no two look alike.
+ * dark at the bottom. They are the colors of old marbles and painters' pigments (red marble, green
+ * marble, lapis, ochre, porphyry, rose, verdigris, terracotta, azure and amethyst), spread round
+ * the color wheel so no two look alike, and deep enough for cream lettering to read on them.
  */
 export const CATEGORY_COLORS: Record<Category, [string, string, string]> = {
-  History: ['#f87171', '#dc2626', '#991b1b'],
-  Geography: ['#4ade80', '#16a34a', '#166534'],
-  Science: ['#60a5fa', '#2563eb', '#1e3a8a'],
-  Literature: ['#e3a857', '#b7791f', '#7c4a0c'],
-  Philosophy: ['#a78bfa', '#7c3aed', '#4c1d95'],
-  'Art & Music': ['#f472b6', '#db2777', '#9d174d'],
-  Sports: ['#2dd4bf', '#0d9488', '#115e59'],
-  Automotive: ['#fb923c', '#ea580c', '#9a3412'],
-  Technology: ['#38bdf8', '#0284c7', '#075985'],
-  Entertainment: ['#e879f9', '#c026d3', '#86198f'],
+  History: ['#c4594a', '#a23a2c', '#7c2a20'],
+  Geography: ['#5f9a6c', '#3f7a4d', '#2c5a38'],
+  Science: ['#4f72c0', '#2c4f9e', '#1f3a78'],
+  Literature: ['#c9983e', '#9c6d18', '#77500e'],
+  Philosophy: ['#8c62ad', '#6b3f8f', '#4d2b6b'],
+  'Art & Music': ['#d06f95', '#b34a73', '#8c3456'],
+  Sports: ['#4a9a94', '#277873', '#1b5854'],
+  Automotive: ['#d67842', '#b55222', '#8c3f18'],
+  Technology: ['#559fcb', '#2a78aa', '#1d5a82'],
+  Entertainment: ['#b95fbb', '#9a3a9c', '#742a76'],
 };
 
-/** Wedge colors as [light, main, dark]. Neighbors on the wheel never share a hue, and the two choice wedges are light. */
+/** Wedge colors as [light, main, dark]. Neighbors on the wheel never share a hue, and the two choice wedges are light: gold leaf and ivory. */
 export const WEDGE_COLORS: Record<Wedge, [string, string, string]> = {
   ...CATEGORY_COLORS,
-  [PLAYERS_CHOICE]: ['#fff3bf', '#facc15', '#d39e00'],
-  [FAMILYS_CHOICE]: ['#ffffff', '#e2e8f0', '#a9b4c7'],
+  [PLAYERS_CHOICE]: ['#f3e0a0', '#d9b556', '#a8802a'],
+  [FAMILYS_CHOICE]: ['#fffaf0', '#efe5cf', '#cbbd9e'],
 };
 
 /** Lets CSS use a category's colors as var(--cat-hi), var(--cat) and var(--cat-lo). */
@@ -87,8 +120,8 @@ export function CategoryName({ category }: { category: Category }) {
 export function WedgeName({ wedge }: { wedge: Wedge }) {
   return (
     <>
-      <span className="category-icon" aria-hidden="true">
-        {WEDGE_ICONS[wedge]}
+      <span className="category-icon">
+        <Icon name={WEDGE_ICONS[wedge]} />
       </span>
       {wedge}
     </>
@@ -103,23 +136,30 @@ export function Brand() {
   );
 }
 
-/** The night sky behind every screen: a glow that drifts slowly, and stars that twinkle. */
-export function Sky() {
-  return (
-    <div className="sky" aria-hidden="true">
-      <i className="sky-glow" />
-      <i className="sky-stars" />
-      <i className="sky-stars sky-stars-far" />
-    </div>
-  );
+/**
+ * What lies behind every screen. A phone is a page of parchment; the TV is a dark desk with two
+ * pages lying on it. Which one is drawn follows the page (see main.tsx and theme.css).
+ */
+export function Backdrop() {
+  return <div className="backdrop" aria-hidden="true" />;
 }
 
 /**
- * One block of a tower. Its height is its size (1, 2 or 3 steps) times the CSS variable --unit,
- * which the tower around it sets. Its color and icon are its category's.
+ * Where a block's marble veins start, so that no two blocks look cut from the same spot. The same
+ * key always gives the same veins: a block keeps its look for the whole game.
+ */
+export function marbleStyle(key: string): CSSProperties {
+  let hash = 7;
+  for (let index = 0; index < key.length; index++) hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
+  return { '--vein-x': `${hash % 101}%`, '--vein-y': `${(hash >>> 7) % 101}%` } as CSSProperties;
+}
+
+/**
+ * One block of a tower: a block of colored marble. Its height is its size (1, 2 or 3 steps) times
+ * the CSS variable --unit, which the tower around it sets. Its color and icon are its category's.
  */
 export function BlockView(props: {
-  block: Pick<Block, 'category' | 'difficulty' | 'size'> & Partial<Pick<Block, 'wonFrom'>>;
+  block: Pick<Block, 'category' | 'difficulty' | 'size'> & Partial<Pick<Block, 'id' | 'wonFrom'>>;
   className?: string;
   style?: CSSProperties;
   /** Show the category's name beside the icon (where there is room, as on a phone). */
@@ -132,24 +172,43 @@ export function BlockView(props: {
     <div
       ref={props.blockRef}
       className={cx('block', `d-${block.difficulty}`, block.wonFrom && 'is-won', props.className)}
-      style={{ ...categoryStyle(block.category), '--size': block.size, ...props.style } as CSSProperties}
+      style={
+        {
+          ...categoryStyle(block.category),
+          ...marbleStyle(block.id ?? `${block.category}${block.size}`),
+          '--size': block.size,
+          ...props.style,
+        } as CSSProperties
+      }
       title={`${block.category} · ${difficultyLabel(block.difficulty)}`}
     >
-      <span className="block-icon" aria-hidden="true">
-        {CATEGORY_ICONS[block.category]}
+      <span className="block-icon">
+        <Icon name={CATEGORY_ICONS[block.category]} />
       </span>
       {props.label && <span className="block-label">{block.category}</span>}
+      {/* A block won in a challenge carries a small crossed-swords mark. */}
+      {block.wonFrom && <Icon name="swords" className="block-won" />}
       {props.children}
     </div>
   );
 }
 
-/** A player's round token: their initials in a ring of their color. */
+/** A player's round token: a medallion in their color, stamped with their initials. */
 export function Avatar({ player, mark, className }: { player: PlayerInfo | undefined; mark: string; className?: string }) {
   return (
     <span className={cx('avatar', className)} style={playerStyle(player?.color)} title={player?.name}>
       {mark}
     </span>
+  );
+}
+
+/** The winner's token inside a gold laurel wreath. The font size around it sets how big it is. */
+export function Laurels({ player, mark, className }: { player: PlayerInfo | undefined; mark: string; className?: string }) {
+  return (
+    <div className={cx('laurels', className)} aria-hidden="true">
+      <Icon name="wreath" className="laurels-wreath" />
+      <Avatar player={player} mark={mark} />
+    </div>
   );
 }
 
@@ -170,11 +229,12 @@ export function Pips({ left, total, className }: { left: number; total: number; 
   );
 }
 
-const CONFETTI_COLORS = ['#ffcf4a', '#fb7185', '#38bdf8', '#4ade80', '#a78bfa', '#fb923c', '#f472b6', '#ffffff'];
+/** Gold leaf, laurel leaves and a few red petals. */
+const CONFETTI_COLORS = ['#d9b556', '#b08a2e', '#5d7d43', '#ecd58f', '#3f6b33', '#c9a348', '#a4281c', '#86a05c'];
 
 /**
- * Confetti. "rain" falls from the top for as long as it is shown; "burst" flies out from the
- * middle once. It fills the nearest positioned parent and never blocks taps.
+ * Confetti: gold leaf and laurel leaves. "rain" falls from the top for as long as it is shown;
+ * "burst" flies out from the middle once. It fills the nearest positioned parent and never blocks taps.
  */
 export function Confetti({ mode = 'rain', count = 70 }: { mode?: 'rain' | 'burst'; count?: number }) {
   const pieces = useMemo(
@@ -237,7 +297,7 @@ export function useTimeLeft(deadline: number | null, clockOffset: number): numbe
   return deadline === null ? null : Math.max(0, deadline - (Date.now() + clockOffset));
 }
 
-/** The answer countdown: a ring that empties, with the seconds in the middle. */
+/** The answer countdown: a dial whose gold ring empties, with the seconds in the middle. */
 export function Clock(props: { deadline: number | null; clockOffset: number; totalSeconds: number; className?: string }) {
   const msLeft = useTimeLeft(props.deadline, props.clockOffset);
   if (msLeft === null) return null;
@@ -249,6 +309,8 @@ export function Clock(props: { deadline: number | null; clockOffset: number; tot
     <div className={cx('clock', props.className, seconds <= 5 && 'is-low')} role="timer" aria-label={`${seconds} seconds left`}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle className="clock-ring" cx="50" cy="50" r={radius} />
+        {/* Twelve small marks inside the ring, like the hours on a dial. */}
+        <circle className="clock-marks" cx="50" cy="50" r="35.5" pathLength="120" />
         <circle
           className="clock-progress"
           cx="50"
