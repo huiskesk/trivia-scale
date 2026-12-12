@@ -1,23 +1,25 @@
-// The category wheel: 12 wedges inside a gold rim with a ring of lights, and a pointer at the top
-// that ticks as each wedge goes by. The TV shows it big. The phone of the player who is up shows it
-// too, and there a finger can flick it round: the harder the flick, the longer it spins. The server
-// decides where it lands, and every screen animates the same spin from wherever its wheel happens to be.
+// The category wheel, drawn as a brass instrument: 12 inlaid wedges that turn inside an engraved
+// brass ring, a compass rose at the hub, and a pointer at the top that ticks as each wedge goes by.
+// The TV shows it big. The phone of the player who is up shows it too, and there a finger can flick
+// it round: the harder the flick, the longer it spins. The server decides where it lands, and every
+// screen animates the same spin from wherever its wheel happens to be.
 
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { FAMILYS_CHOICE, PLAYERS_CHOICE, WHEEL, type Wedge } from '../../shared/config';
 import type { SpinInfo } from '../../shared/types';
+import { iconShapes } from './icons';
 import { cx, WEDGE_COLORS, WEDGE_ICONS } from './ui';
 
 const SLICE = 360 / WHEEL.length;
 const RADIUS = 100;
-/** Lights round the rim: two to a wedge. */
-const BULBS = WHEEL.length * 2;
-const BULB_RADIUS = RADIUS + 6.2;
 /** Degrees per millisecond the TV's wheel drifts while it waits for a flick. */
 const IDLE_SPEED = 0.006;
 /** Labels run along the radius between the hub and the icon. */
-const LABEL_FROM = 22;
-const LABEL_TO = 76;
+const LABEL_FROM = 20;
+const LABEL_TO = 77;
+/** Each wedge's icon: how big it is, and how far from the middle. Icons are drawn on a 24 by 24 grid. */
+const ICON_SIZE = 15;
+const ICON_AT = 86;
 /** Flick speeds, in degrees per millisecond: slower than this doesn't spin; this fast or faster is the hardest spin. */
 const SLOWEST_FLICK = 0.25;
 const FASTEST_FLICK = 1.6;
@@ -54,10 +56,31 @@ const LABEL_LINES: Partial<Record<Wedge, string[]>> = {
   'Art & Music': ['Art &', 'Music'],
 };
 
+/** The biggest letters that fit: the capitals are about 0.7 of their height wide, and two lines need to be a little smaller. */
 function labelSize(lines: string[]): number {
   const longest = Math.max(...lines.map((line) => line.length));
-  return Math.min(9, (LABEL_TO - LABEL_FROM) / (longest * 0.62));
+  return Math.min(lines.length > 1 ? 8 : 9, (LABEL_TO - LABEL_FROM) / (longest * 0.7));
 }
+
+/**
+ * The marks engraved on the brass ring, like the scale of an old instrument: one every 3 degrees,
+ * a longer one every 15, and the longest every 30.
+ */
+const MARKS = Array.from({ length: 120 }, (_, index) => {
+  const from = index % 10 === 0 ? RADIUS + 4.4 : index % 5 === 0 ? RADIUS + 6.2 : RADIUS + 8;
+  return `M${point(index * 3, from)}L${point(index * 3, RADIUS + 10.4)}`;
+}).join('');
+
+/** One point of the compass rose at the hub: a kite from the middle out to its tip, as a light half and a dark half. */
+function rosePoint(angle: number, length: number, waist: number): [string, string] {
+  const tip = point(angle, length);
+  return [`M0 0L${point(angle - 45, waist)}L${tip}Z`, `M0 0L${point(angle + 45, waist)}L${tip}Z`];
+}
+
+/** The rose: four short points between four long ones. The short ones are drawn first, so they sit behind. */
+const ROSE = [45, 135, 225, 315]
+  .map((angle) => rosePoint(angle, 8.2, 2.5))
+  .concat([0, 90, 180, 270].map((angle) => rosePoint(angle, 12.4, 3.2)));
 
 interface Drag {
   pointerId: number;
@@ -87,7 +110,6 @@ interface WheelProps {
 }
 
 export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, onWeakFlick, idle = false, className }: WheelProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const rotorRef = useRef<SVGGElement>(null);
   const pointerRef = useRef<SVGSVGElement>(null);
@@ -153,8 +175,6 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
     const to = spinEnd(from, spin);
     const startedHere = spin.startedAt - latest.current.clockOffset;
     let frame = 0;
-    // The rim lights race while the wheel turns.
-    rootRef.current?.classList.add('is-spinning');
     const step = () => {
       const progress = Math.min(1, Math.max(0, (Date.now() - startedHere) / spin.duration));
       turnTo(from + (to - from) * easeOut(progress));
@@ -163,14 +183,10 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
         return;
       }
       restingAngle = mod(to, 360);
-      rootRef.current?.classList.remove('is-spinning');
       latest.current.onStop?.(spin.startedAt);
     };
     step();
-    return () => {
-      cancelAnimationFrame(frame);
-      rootRef.current?.classList.remove('is-spinning');
-    };
+    return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spinKey]);
 
@@ -237,7 +253,7 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
   };
 
   return (
-    <div ref={rootRef} className={cx('wheel', flickable && 'is-flickable', landedWedge !== null && 'has-landed', className)}>
+    <div className={cx('wheel', flickable && 'is-flickable', landedWedge !== null && 'has-landed', className)}>
       <svg
         ref={svgRef}
         viewBox="-114 -114 228 228"
@@ -254,32 +270,35 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
             const [light, main, dark] = WEDGE_COLORS[wedge];
             return (
               <radialGradient key={wedge} id={`wedge-fill-${index}`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={RADIUS}>
-                <stop offset="0.12" stopColor={dark} />
-                <stop offset="0.62" stopColor={main} />
+                <stop offset="0.1" stopColor={dark} />
+                <stop offset="0.58" stopColor={main} />
                 <stop offset="1" stopColor={light} />
               </radialGradient>
             );
           })}
-          <linearGradient id="wheel-gold" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#fff3c4" />
-            <stop offset="0.3" stopColor="#ffcf4a" />
-            <stop offset="0.55" stopColor="#b9770e" />
-            <stop offset="0.75" stopColor="#ffe08a" />
-            <stop offset="1" stopColor="#e08a00" />
+          <linearGradient id="wheel-brass" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#f6e7b0" />
+            <stop offset="0.28" stopColor="#d4b052" />
+            <stop offset="0.52" stopColor="#a67d24" />
+            <stop offset="0.74" stopColor="#e3c773" />
+            <stop offset="1" stopColor="#b08a2e" />
           </linearGradient>
-          <radialGradient id="wheel-hub-fill" cx="0.35" cy="0.3" r="0.9">
-            <stop offset="0" stopColor="#fffbe6" />
-            <stop offset="0.35" stopColor="#ffd75e" />
-            <stop offset="1" stopColor="#a35f00" />
+          <radialGradient id="wheel-hub-fill" cx="0.36" cy="0.3" r="0.9">
+            <stop offset="0" stopColor="#f8ecc0" />
+            <stop offset="0.45" stopColor="#d9b659" />
+            <stop offset="1" stopColor="#96701f" />
           </radialGradient>
-          <radialGradient id="wheel-gloss-fill" cx="0.3" cy="0.2" r="0.85">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.34" />
-            <stop offset="0.45" stopColor="#fff" stopOpacity="0.05" />
-            <stop offset="1" stopColor="#000" stopOpacity="0.22" />
+          <radialGradient id="wheel-shade-fill" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0.8" stopColor="#281808" stopOpacity="0" />
+            <stop offset="1" stopColor="#281808" stopOpacity="0.26" />
           </radialGradient>
         </defs>
 
+        {/* The brass ring, which stays still, and the scale engraved on it. */}
         <circle className="wheel-housing" r={RADIUS + 12} />
+        <circle className="wheel-rim-line" r={RADIUS + 10.4} />
+        <path className="wheel-marks" d={MARKS} />
+        <circle className="wheel-bed" r={RADIUS} />
         <g ref={rotorRef}>
           {WHEEL.map((wedge, index) => {
             const start = index * SLICE;
@@ -293,9 +312,12 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
                   fill={`url(#wedge-fill-${index})`}
                 />
                 <g transform={`rotate(${start + SLICE / 2})`}>
-                  <text className="wedge-icon" y={-86} textAnchor="middle" dominantBaseline="central">
-                    {WEDGE_ICONS[wedge]}
-                  </text>
+                  <g
+                    className="wedge-icon"
+                    transform={`translate(${-ICON_SIZE / 2} ${-ICON_AT - ICON_SIZE / 2}) scale(${ICON_SIZE / 24})`}
+                  >
+                    {iconShapes(WEDGE_ICONS[wedge])}
+                  </g>
                   <text
                     className="wedge-label"
                     transform={`translate(0 ${-(LABEL_FROM + LABEL_TO) / 2}) rotate(-90)`}
@@ -316,31 +338,28 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
             const [x, y] = point(index * SLICE, RADIUS - 3.5).split(' ');
             return <circle key={wedge} className="wheel-peg" cx={x} cy={y} r={2} />;
           })}
+          {/* The hub turns with the wheel, so its compass rose shows the spin. */}
+          <circle className="wheel-hub" r={15} />
+          <circle className="wheel-rim-line" r={13.4} />
+          {ROSE.map(([lightHalf, darkHalf], index) => (
+            <g key={index}>
+              <path className="rose-light" d={lightHalf} />
+              <path className="rose-dark" d={darkHalf} />
+            </g>
+          ))}
+          <circle className="wheel-hub-cap" r={2.3} />
         </g>
-        <circle className="wheel-gloss" r={RADIUS} />
+        <circle className="wheel-shade" r={RADIUS} />
         <circle className="wheel-rim" r={RADIUS + 1.2} />
-        {Array.from({ length: BULBS }, (_, index) => {
-          const [x, y] = point((index * 360) / BULBS, BULB_RADIUS).split(' ');
-          return (
-            <circle
-              key={index}
-              className={cx('wheel-bulb', index % 2 === 1 && 'is-odd')}
-              cx={x}
-              cy={y}
-              r={2.5}
-              style={{ '--i': index } as CSSProperties}
-            />
-          );
-        })}
-        <circle className="wheel-hub" r={15} />
-        <circle className="wheel-hub-cap" r={6.5} />
+        <circle className="wheel-rim-line" r={RADIUS - 0.6} />
+        <circle className="wheel-rim-line" r={RADIUS + 3} />
       </svg>
       <svg ref={pointerRef} className="wheel-pointer" viewBox="0 0 24 31" aria-hidden="true">
         <defs>
           <linearGradient id="wheel-pointer-fill" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#fff6cf" />
-            <stop offset="0.5" stopColor="#ffcf4a" />
-            <stop offset="1" stopColor="#d98200" />
+            <stop offset="0" stopColor="#f6e7b0" />
+            <stop offset="0.5" stopColor="#d4b052" />
+            <stop offset="1" stopColor="#96701f" />
           </linearGradient>
         </defs>
         <path d="M12 30 L3.4 12.6 A9.7 9.7 0 1 1 20.6 12.6 Z" />

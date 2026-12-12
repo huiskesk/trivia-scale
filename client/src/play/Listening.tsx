@@ -3,7 +3,8 @@
 
 import { difficultyLabel } from '../../../shared/config';
 import type { PhoneView } from '../../../shared/types';
-import { Clock, findPlayer, Name } from '../ui';
+import { Icon } from '../icons';
+import { Clock, findPlayer, Name, roman } from '../ui';
 import { blockAtStake, StakeBlock, Watching } from './parts';
 
 export function Listening({ view, clockOffset }: { view: PhoneView; clockOffset: number }) {
@@ -17,7 +18,7 @@ export function Listening({ view, clockOffset }: { view: PhoneView; clockOffset:
   const timeUp = view.phase === 'ruling';
   const challengeTitle = (
     <p className="challenge-title">
-      <span aria-hidden="true">⚔️</span> Challenge{turn.playerId === me.id && '!'}
+      <Icon name="swords" /> Challenge{turn.playerId === me.id && '!'}
     </p>
   );
   const waitingForRuling = (
@@ -75,7 +76,7 @@ export function Listening({ view, clockOffset }: { view: PhoneView; clockOffset:
   // Everyone else listens in.
   return (
     <Watching view={view} className="live">
-      {challenge ? challengeTitle : <p className="kicker">Turn {turn.number}</p>}
+      {challenge ? challengeTitle : <p className="kicker">Turn {roman(turn.number)}</p>}
       <h1>
         {challenge ? (
           <>

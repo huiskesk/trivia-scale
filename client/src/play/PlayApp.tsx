@@ -1,13 +1,14 @@
 // The phone screen (/play). Each phone shows the view for its role in the current turn:
-// the player who is up, the reader, or everyone else. The ⋯ button opens a menu for
+// the player who is up, the reader, or everyone else. The three-dots button opens a menu for
 // leaving the game or ending it for everyone.
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { FAMILYS_CHOICE, PLAYERS_CHOICE } from '../../../shared/config';
 import type { HelloMessage, PhoneView } from '../../../shared/types';
+import { Icon } from '../icons';
 import { forgetSeatToken, readSeatTokens, saveSeatToken } from '../seatToken';
 import { socket } from '../socket';
-import { Brand, CategoryName, categoryStyle, Clock, cx, findPlayer, Name, Pips, Sky, WedgeName } from '../ui';
+import { Backdrop, Brand, CategoryName, categoryStyle, Clock, cx, findPlayer, Name, Pips, roman, WedgeName } from '../ui';
 import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
 import { CategoryPicker, ChooseDifficulty } from './Choices';
@@ -96,7 +97,7 @@ export function PlayApp() {
 
   return (
     <div className="phone">
-      <Sky />
+      <Backdrop />
       {message && (
         <button className="toast" onClick={() => setMessage(null)}>
           {message}
@@ -114,7 +115,7 @@ function MeBar({ view, onMenu }: { view: PhoneView; onMenu: () => void }) {
   const me = findPlayer(view, view.me?.id);
   const { trackLength, challengesPerGame } = view.rules;
   return (
-    <header className="me-bar glass">
+    <header className="me-bar plate">
       <PlayerAvatar view={view} id={view.me?.id} />
       <strong className="me-name">{view.me?.name}</strong>
       {/* In the lobby there is no tower yet, and no challenges to count. */}
@@ -127,7 +128,7 @@ function MeBar({ view, onMenu }: { view: PhoneView; onMenu: () => void }) {
         </div>
       )}
       <button className="menu-button" aria-label="Menu" onClick={onMenu}>
-        ⋯
+        <Icon name="dots" />
       </button>
     </header>
   );
@@ -194,7 +195,7 @@ function ExitPage({ view, onJoinAgain }: { view: PhoneView; onJoinAgain: () => v
           <Brand />
         </p>
         <div className="big-icon" aria-hidden="true">
-          👋
+          <Icon name="temple" />
         </div>
         <h1>Thanks for playing!</h1>
         <p className="muted">You can close this tab now.</p>
@@ -211,7 +212,7 @@ function ExitPage({ view, onJoinAgain }: { view: PhoneView; onJoinAgain: () => v
         <Brand />
       </p>
       <div className="big-icon" aria-hidden="true">
-        👋
+        <Icon name="temple" />
       </div>
       <h1>You left the game</h1>
       {me ? (
@@ -260,7 +261,7 @@ function PhoneStep({ view, clockOffset }: { view: PhoneView; clockOffset: number
   // Who reads comes up while everyone waits, so the reader is ready when the question arrives.
   const readerNote = isReader ? (
     <p className="reader-note">
-      <span aria-hidden="true">📖</span> You'll read the question. Get ready!
+      <Icon name="book" /> You'll read the question. Get ready!
     </p>
   ) : (
     <p className="muted">
@@ -275,7 +276,7 @@ function PhoneStep({ view, clockOffset }: { view: PhoneView; clockOffset: number
       if (isUp) return <SpinPad key={turn.number} view={view} clockOffset={clockOffset} />;
       return (
         <Watching view={view}>
-          <p className="kicker">Turn {turn.number}</p>
+          <p className="kicker">Turn {roman(turn.number)}</p>
           {upAvatar}
           <h1>
             {view.phase === 'spin' ? (
@@ -373,7 +374,7 @@ function PhoneStep({ view, clockOffset }: { view: PhoneView; clockOffset: number
       if (isUp) return <ChooseDifficulty key={turn.number} view={view} />;
       return (
         <Watching view={view}>
-          <p className="kicker">Turn {turn.number}</p>
+          <p className="kicker">Turn {roman(turn.number)}</p>
           {turn.category && (
             <div className="category-pill" style={categoryStyle(turn.category)}>
               <CategoryName category={turn.category} />
@@ -408,11 +409,11 @@ function YouAreIn({ view }: { view: PhoneView }) {
       <div className="you-are-in">
         <PlayerAvatar view={view} id={me.id} className="avatar-hero" />
         <span className="check-badge" aria-hidden="true">
-          ✓
+          <Icon name="check" />
         </span>
       </div>
       <h1>You're in, {me.name}!</h1>
-      <div className="roster-card glass">
+      <div className="roster-card plate">
         <p className="label">Joined so far</p>
         <ul className="roster">
           {view.players.map((player) => (

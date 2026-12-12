@@ -120,7 +120,7 @@ export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (m
       {view.canJoin ? (
         <>
           <h1 className="center">What's your name?</h1>
-          <form className="name-form glass" onSubmit={submitTypedName}>
+          <form className="name-form plate" onSubmit={submitTypedName}>
             <input
               value={typedName}
               maxLength={16}

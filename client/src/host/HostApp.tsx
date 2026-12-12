@@ -21,9 +21,11 @@ import {
   type Wedge,
 } from '../../../shared/config';
 import type { Block, HelloMessage, HostView, PlayerInfo, TurnInfo } from '../../../shared/types';
+import { Icon } from '../icons';
 import { socket } from '../socket';
 import {
   Avatar,
+  Backdrop,
   BlockView,
   Brand,
   CATEGORY_ICONS,
@@ -34,10 +36,11 @@ import {
   cx,
   findPlayer,
   initials,
+  Laurels,
   Name,
   Pips,
   playerStyle,
-  Sky,
+  roman,
   WedgeName,
 } from '../ui';
 import { useGameView } from '../useGameView';
@@ -65,7 +68,7 @@ export function HostApp() {
   if (!view) {
     return (
       <div className="tv tv-loading">
-        <Sky />
+        <Backdrop />
         <Brand />
         <p className="muted">Connecting to the game…</p>
       </div>
@@ -77,7 +80,7 @@ export function HostApp() {
 
   return (
     <div className="tv" style={{ '--lanes': view.players.length } as CSSProperties}>
-      <Sky />
+      <Backdrop />
       <aside className="towers-panel" aria-label="The towers">
         <Brand />
         <Towers view={view} />
@@ -120,7 +123,9 @@ function stageTitle(view: HostView): string {
   if (view.phase === 'lobby') return 'Lobby';
   if (view.phase === 'finished') return 'Game over';
   if (!view.turn) return '';
-  return view.turn.challenge ? `Turn ${view.turn.number} · Challenge` : `Turn ${view.turn.number}`;
+  // The turn is counted in Roman numerals, like the chapters of an old book.
+  const turn = `Turn ${roman(view.turn.number)}`;
+  return view.turn.challenge ? `${turn} · Challenge` : turn;
 }
 
 /** The three blocks drawn in the lobby to show what Easy, Medium and Hard are worth. */
@@ -182,7 +187,7 @@ function Lobby({ view, join }: { view: HostView; join: { url: string; unreachabl
         </li>
         <li>
           <span className="how-icon" aria-hidden="true">
-            🏁
+            <Icon name="laurel" />
           </span>
           <span className="how-text">
             <strong>Reach the top</strong>
@@ -193,7 +198,7 @@ function Lobby({ view, join }: { view: HostView; join: { url: string; unreachabl
         {challengesPerGame > 0 && (
           <li>
             <span className="how-icon" aria-hidden="true">
-              ⚔️
+              <Icon name="swords" />
             </span>
             <span className="how-text">
               <strong>
@@ -244,13 +249,13 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
 
   if (view.phase === 'finished') {
     const winner = findPlayer(view, view.winnerId);
+    const marks = initials(view.players.map((each) => each.name));
     return (
       <Fragment key="finished">
         <Confetti mode="rain" count={110} />
         <div className="stage stage-finished">
-          <div className="trophy" aria-hidden="true">
-            🏆
-          </div>
+          {/* The winner's token, crowned with laurel. */}
+          <Laurels player={winner} mark={marks[view.players.findIndex((each) => each.id === winner?.id)] ?? '?'} className="trophy" />
           <h1>
             <Name player={winner} /> <span className="gold-text">wins!</span>
           </h1>
@@ -314,7 +319,7 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
                   return (
                     <span key={id} className={cx('voter', voted && 'has-voted')} style={playerStyle(voter?.color)}>
                       {voter?.name ?? 'Someone'}
-                      {voted ? ' ✓' : ''}
+                      {voted && <Icon name="check" />}
                     </span>
                   );
                 })}
@@ -363,7 +368,7 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
       const timeUp = view.phase === 'ruling';
       const clock = timeUp ? (
         <div className="big-icon time-up-icon" aria-hidden="true">
-          ⏰
+          <Icon name="hourglass" />
         </div>
       ) : null;
 
@@ -373,7 +378,7 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
             <ChallengeSplash />
             <div className={cx('stage', 'stage-challenge', timeUp && 'is-time-up')}>
               <p className="challenge-banner">
-                <span aria-hidden="true">⚔️</span> Challenge!
+                <Icon name="swords" /> Challenge!
               </p>
               <div className="versus">
                 <Fighter view={view} player={player} role="challenges" />
@@ -525,7 +530,7 @@ function DifficultyOption(props: { category: Category; difficulty: Difficulty; s
 function ChallengeSplash() {
   return (
     <div className="challenge-splash" aria-hidden="true">
-      <span className="challenge-splash-icon">⚔️</span>
+      <Icon name="swords" className="challenge-splash-icon" />
       <span className="challenge-splash-word">Challenge!</span>
     </div>
   );
@@ -554,7 +559,7 @@ function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number
         <p className="callout">Flick the wheel on your phone!</p>
         {mayChallenge && player && (
           <p className="challenge-hint">
-            <span aria-hidden="true">⚔️</span>
+            <Icon name="swords" />
             <span>or challenge</span>
             <Pips left={player.challengesLeft} total={view.rules.challengesPerGame} />
           </p>
@@ -624,9 +629,14 @@ function CategoryBoard({ options }: { options: Category[] }) {
       {CATEGORIES.map((category) => {
         const offered = options.includes(category);
         return (
-          <div key={category} className={cx('category-chip', !offered && 'is-out')} style={categoryStyle(category)}>
+          <div
+            key={category}
+            className={cx('category-chip', !offered && 'is-out')}
+            // The number of letters lets the style shrink the longest name until it fits its tile.
+            style={{ ...categoryStyle(category), '--letters': category.length } as CSSProperties}
+          >
             <span className="category-icon" aria-hidden="true">
-              {CATEGORY_ICONS[category]}
+              <Icon name={CATEGORY_ICONS[category]} />
             </span>
             <span>{category}</span>
             {!offered && <small>last turn</small>}

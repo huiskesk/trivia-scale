@@ -4,8 +4,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { DIFFICULTIES, difficultyLabel, stepsLabel, type Category, type Difficulty } from '../../../shared/config';
 import type { PhoneView } from '../../../shared/types';
+import { Icon } from '../icons';
 import { socket } from '../socket';
-import { CATEGORY_ICONS, CategoryName, categoryStyle, cx, findPlayer, Name } from '../ui';
+import { CATEGORY_ICONS, CategoryName, categoryStyle, cx, findPlayer, marbleStyle, Name } from '../ui';
 import { keepScreenAwake } from '../wakeLock';
 
 /** Buttons for the categories, each in its own color: for Player's Choice, or for a vote on Family's Choice. */
@@ -36,7 +37,7 @@ export function CategoryPicker(props: {
           <button
             key={category}
             className={cx('category-button', chosen === category && 'is-picked')}
-            style={categoryStyle(category)}
+            style={{ ...categoryStyle(category), ...marbleStyle(category) }}
             disabled={Boolean(props.lock && tapped)}
             onClick={() => {
               keepScreenAwake();
@@ -44,8 +45,8 @@ export function CategoryPicker(props: {
               props.onPick(category);
             }}
           >
-            <span className="category-icon" aria-hidden="true">
-              {CATEGORY_ICONS[category]}
+            <span className="category-icon">
+              <Icon name={CATEGORY_ICONS[category]} />
             </span>
             <span>{category}</span>
           </button>
@@ -96,7 +97,7 @@ export function ChooseDifficulty({ view }: { view: PhoneView }) {
             <button
               key={difficulty}
               className={cx('block', 'difficulty-block', `d-${difficulty}`, chosen === difficulty && 'is-chosen')}
-              style={{ '--size': size } as CSSProperties}
+              style={{ ...marbleStyle(difficulty), '--size': size } as CSSProperties}
               disabled={chosen !== null}
               onClick={() => choose(difficulty)}
             >

@@ -17,8 +17,11 @@ import {
 import type { Block, ChallengeInfo, Phase, Question, Ruling, SpinInfo } from '../shared/types';
 import { QuestionDeck } from './questions';
 
-/** Token colors, chosen to stand apart on a dark TV screen. */
-const COLORS = ['#f43f5e', '#38bdf8', '#22c55e', '#facc15', '#a78bfa', '#fb923c', '#2dd4bf', '#f472b6'];
+/**
+ * Token colors, after painters' pigments: cinnabar, lapis, laurel green, bronze, purple, sienna,
+ * verdigris and rose. Each is deep enough to read as a name on pale parchment and to carry pale initials.
+ */
+const COLORS = ['#b3261e', '#1f4e9c', '#2b7235', '#895a0c', '#6d3aa0', '#ad4712', '#1a726d', '#b0356a'];
 
 const MAX_NAME_LENGTH = 16;
 

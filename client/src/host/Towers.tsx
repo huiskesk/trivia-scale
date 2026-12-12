@@ -1,13 +1,15 @@
 // The towers on the left side of the TV. Each player has a lane, in turn order, and every right
-// answer adds a block to their tower: 1, 2 or 3 steps tall for easy, medium or hard, in the color
-// of its category. The player's token stands on top. The first tower to reach the gold line wins.
+// answer adds a block of marble to their tower: 1, 2 or 3 steps tall for easy, medium or hard, in
+// the color of its category. The player's token stands on top. The first tower to reach the gold
+// cornice wins, and its token is crowned with laurel.
 //
-// Blocks move by themselves: a new block falls from the sky, a block won in a challenge flies
+// Blocks move by themselves: a new block falls from above, a block won in a challenge flies
 // from one tower to the other, and the blocks above a gap drop down to close it.
 
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import type { PublicView } from '../../../shared/types';
-import { Avatar, BlockView, categoryStyle, cx, initials, Pips, playerStyle } from '../ui';
+import { Icon } from '../icons';
+import { Avatar, BlockView, categoryStyle, cx, initials, Pips, playerStyle, roman } from '../ui';
 
 type Tag = 'away' | 'offline' | 'winner' | 'up' | 'defends' | 'reads';
 
@@ -45,7 +47,7 @@ export function Towers({ view }: { view: PublicView }) {
         <div className="scale-stack">
           {ticks.map((step) => (
             <span key={step} className="tick" style={{ '--step': step } as CSSProperties}>
-              {step}
+              {roman(step)}
             </span>
           ))}
           <span className="tick is-top" style={{ '--step': steps } as CSSProperties}>
@@ -110,11 +112,7 @@ export function Towers({ view }: { view: PublicView }) {
                         className={cx(atStake && 'is-at-stake', kept && 'is-kept', fresh && 'is-fresh')}
                       >
                         {fresh && <span className="block-gain">+{block.size}</span>}
-                        {kept && (
-                          <span className="block-shield" aria-hidden="true">
-                            🛡️
-                          </span>
-                        )}
+                        {kept && <Icon name="shield" className="block-shield" />}
                       </BlockView>
                     );
                   })}
@@ -124,15 +122,13 @@ export function Towers({ view }: { view: PublicView }) {
                       className={cx('tower-ghost', `is-${ghost.state}`)}
                       style={{ ...categoryStyle(ghost.category), '--size': size, '--at': ghostAt } as CSSProperties}
                     >
-                      {ghost.state === 'missed' ? '✕' : `+${size}`}
+                      {ghost.state === 'missed' ? <Icon name="cross" /> : `+${size}`}
                     </div>
                   )}
                   <div ref={piece(`token:${player.id}`, player.id)} className={cx('tower-top', lost > 0 && 'has-loss')}>
                     <Avatar player={player} mark={marks[index]} />
                     {isWinner ? (
-                      <span className="tower-crown" aria-hidden="true">
-                        👑
-                      </span>
+                      <Icon name="laurel" className="tower-crown" />
                     ) : (
                       player.step > 0 && <span className="tower-count">{player.step}</span>
                     )}
@@ -142,7 +138,7 @@ export function Towers({ view }: { view: PublicView }) {
               </div>
 
               <div className="lane-foot">
-                <span className="lane-name" style={{ '--word': longestWord(player.name) } as CSSProperties}>
+                <span className="lane-name" style={{ '--word': widestWord(player.name).toFixed(2) } as CSSProperties}>
                   {player.name}
                 </span>
                 <span className={cx('lane-tag', tag && `tag-${tag}`)}>{tag ?? ''}</span>
@@ -304,7 +300,29 @@ function fly(node: HTMLElement, from: Place, to: Place, root: HTMLElement): void
   };
 }
 
-/** Letters in the longest word of a name, so CSS can shrink long names to fit their lane. */
-function longestWord(name: string): number {
-  return Math.max(4, ...name.split(/\s+/).map((word) => Array.from(word).length));
+// How wide each letter is in the typeface of the names (EB Garamond, bold), in hundredths of the type size:
+// a to z, then A to Z. Measured from the font, so a name of narrow letters (Illi) can be set larger than one of wide ones (Mom).
+const LOWER_WIDTHS = [44, 52, 41, 54, 42, 33, 50, 56, 30, 27, 55, 29, 81, 57, 50, 55, 54, 41, 36, 38, 55, 48, 75, 51, 48, 44];
+const UPPER_WIDTHS = [72, 63, 71, 77, 58, 55, 72, 80, 36, 37, 76, 59, 92, 81, 78, 61, 78, 76, 49, 70, 75, 71, 102, 75, 65, 60];
+
+/** How wide a word is, measured in times the type size ("Grandma" is about 3.9). */
+function wordWidth(word: string): number {
+  let hundredths = 0;
+  // Accents are split off first (é becomes e plus an accent), so that only the letter itself is counted.
+  for (const letter of word.normalize('NFD').replace(/[\u0300-\u036f]/g, '')) {
+    const code = letter.charCodeAt(0);
+    if (code >= 97 && code <= 122) hundredths += LOWER_WIDTHS[code - 97];
+    else if (code >= 65 && code <= 90) hundredths += UPPER_WIDTHS[code - 65];
+    else if (code >= 48 && code <= 57) hundredths += 53;
+    else if ("-'’.".includes(letter)) hundredths += 32;
+    // Anything else (a letter from another alphabet, an emoji) is counted as a wide capital, to be safe.
+    else hundredths += 100;
+  }
+  return hundredths / 100;
+}
+
+/** The width of the widest word of a name, so CSS can shrink long names to fit their lane. */
+function widestWord(name: string): number {
+  // A little is added for rounding. Very short names count as wider than they are, so they do not grow huge.
+  return Math.max(2.2, ...name.split(/\s+/).map((word) => wordWidth(word) * 1.03));
 }

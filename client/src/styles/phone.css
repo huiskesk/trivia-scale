@@ -1,12 +1,13 @@
 /*
- * The phone screens (/play). The shared look (night sky, glass, gold, glossy buttons and blocks)
- * is in theme.css. This file lays the phone out and styles the parts only a phone has.
+ * The phone screens (/play). The shared look (a page of parchment, ink, gold leaf, marble blocks,
+ * stone and brass buttons) is in theme.css. This file lays the phone out and styles the parts only
+ * a phone has.
  */
 
 /* ---------- The page ---------- */
 
 .phone {
-  /* Keeps the sky (which sits behind everything in here) in front of the page's plain background. */
+  /* Keeps the backdrop (which sits behind everything in here) in front of the page's plain background. */
   isolation: isolate;
   display: flex;
   flex-direction: column;
@@ -17,19 +18,19 @@
   /* Room for the notch and the home bar on phones that have them. */
   padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
     max(16px, env(safe-area-inset-left));
-  font-size: 19px;
-  line-height: 1.35;
+  font-size: 21px;
+  line-height: 1.25;
 }
 
 .phone h1 {
-  font-size: 31px;
-  line-height: 1.16;
+  font-size: 32px;
+  line-height: 1.12;
   text-wrap: balance;
 }
 
 .phone h2 {
-  font-size: 25px;
-  line-height: 1.2;
+  font-size: 26px;
+  line-height: 1.16;
 }
 
 .phone p {
@@ -37,11 +38,9 @@
 }
 
 .phone .kicker {
-  font-size: 14px;
-}
-
-.phone .glass {
-  border-radius: 22px;
+  font-size: 14.5px;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
 }
 
 .phone-body {
@@ -78,55 +77,60 @@
   }
 }
 
+/* A small heading over a piece of information: "Answer", "Joined so far". */
 .label {
   display: block;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+/* Words for screen readers only. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ---------- Buttons ---------- */
 
-.phone .btn {
-  text-shadow: 0 0.06em 0 rgba(4, 2, 20, 0.4);
-}
-
-.phone .btn-primary,
+/* Pale lettering on the green, red and wine-red buttons gets a thin shadow, as if cut in. */
 .phone .btn-good,
-.phone .btn-bad {
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+.phone .btn-bad,
+.phone .btn-duel {
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
 }
 
-.phone .btn-primary:disabled {
-  text-shadow: none;
-}
-
-/* The big buttons use the heading font, like the buttons of an arcade game. */
 .phone .btn-big {
-  min-height: 66px;
-  padding: 0.3em 0.7em;
-  border-radius: 20px;
-  font-family: var(--font-display);
-  font-size: 25px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  line-height: 1.1;
+  min-height: 64px;
+  padding: 0.3em 0.6em;
+  font-size: 20px;
+  letter-spacing: 0.03em;
+  line-height: 1.12;
+  /* A label too long for one line breaks into two lines of about the same length. */
+  text-wrap: balance;
 }
 
+/* Ending the game for everyone: a plain plaque, lettered and ruled in red. */
 .btn-danger {
-  --lip: rgba(76, 5, 25, 0.85);
-  border-color: rgba(251, 113, 133, 0.75);
-  background: linear-gradient(180deg, rgba(251, 113, 133, 0.26) 0%, rgba(251, 113, 133, 0.1) 100%);
-  color: #ffd0d7;
+  --rule: rgba(164, 40, 28, 0.42);
+  --edge: var(--bad);
+  --lip: rgba(122, 30, 20, 0.75);
+  color: var(--bad);
 }
 
+/* A button that is only words. */
 .btn-quiet {
   border-color: transparent;
   background: none;
   box-shadow: none;
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .btn-quiet:active:not(:disabled) {
@@ -135,21 +139,24 @@
 
 /* ---------- Connecting ---------- */
 
-.splash h1 {
-  font-size: 56px;
+/* The game's name, as big as on the name screen (also on a short screen, where other headings shrink). */
+.phone .splash h1 {
+  font-size: clamp(36px, 12vw, 52px);
 }
 
 .loading-dots {
   display: flex;
-  gap: 10px;
+  gap: 12px;
 }
 
+/* Three small gold lozenges that hop in turn. */
 .loading-dots i {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 12px rgba(255, 207, 74, 0.7);
+  width: 10px;
+  height: 10px;
+  border-radius: 1.5px;
+  background: linear-gradient(135deg, var(--gold-hi), var(--gold) 55%, var(--gold-lo));
+  box-shadow: 0 0 0 1px var(--gold-ink);
+  transform: rotate(45deg);
   animation: dot-bounce 1.1s ease-in-out infinite;
 }
 
@@ -165,12 +172,12 @@
   0%,
   60%,
   100% {
-    opacity: 0.35;
-    transform: translateY(0);
+    opacity: 0.4;
+    transform: translateY(0) rotate(45deg);
   }
   30% {
     opacity: 1;
-    transform: translateY(-8px);
+    transform: translateY(-8px) rotate(45deg);
   }
 }
 
@@ -180,21 +187,21 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   min-height: 60px;
-  padding: 7px 7px 7px 11px;
-  font-size: 19px;
+  padding: 7px 8px 7px 13px;
+  font-size: 21px;
 }
 
 .me-bar .avatar {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .me-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-weight: 800;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -212,39 +219,50 @@
 .me-height,
 .target-height {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 13.5px;
+  font-weight: 700;
   line-height: 1;
-  color: var(--muted);
+  color: var(--ink-soft);
   white-space: nowrap;
 }
 
 .me-height b,
 .target-height b {
-  font-size: 23px;
-  font-weight: 400;
-  color: var(--text);
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .me-stats .pips {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
+/* The menu button: a small stone plaque with three dots. */
 .menu-button {
   flex: none;
-  width: 48px;
+  display: grid;
+  place-items: center;
+  width: 46px;
   height: 46px;
-  padding: 0 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--glass-2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  font-size: 28px;
-  font-weight: 900;
+  padding: 0;
+  border: 1px solid rgba(43, 33, 24, 0.66);
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fefaee 0%, #eadcbc 100%);
+  box-shadow:
+    inset 0 0 0 2px #fefaee,
+    inset 0 0 0 3px rgba(43, 33, 24, 0.22),
+    0 2px 0 rgba(84, 60, 26, 0.55);
+  color: var(--ink);
+  font-size: 24px;
   line-height: 1;
 }
 
 .menu-button:active {
-  background: rgba(255, 255, 255, 0.24);
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 0 0 2px #fefaee,
+    inset 0 0 0 3px rgba(43, 33, 24, 0.22),
+    0 1px 0 rgba(84, 60, 26, 0.55);
 }
 
 /* ---------- The menu: a sheet that slides up from the bottom ---------- */
@@ -256,12 +274,13 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(5, 4, 26, 0.66);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
+  background: rgba(33, 23, 15, 0.58);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
   animation: fade-in 0.2s ease-out;
 }
 
+/* A fresh sheet of parchment, ruled along the top. */
 .sheet {
   display: flex;
   flex-direction: column;
@@ -269,15 +288,19 @@
   width: 100%;
   max-width: 560px;
   max-height: 100%;
-  padding: 12px 16px max(20px, env(safe-area-inset-bottom));
+  padding: 13px 16px max(20px, env(safe-area-inset-bottom));
   overflow-y: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-bottom: none;
-  border-radius: 30px 30px 0 0;
-  background: linear-gradient(180deg, #2d1c74 0%, #170e49 100%);
+  border-radius: 10px 10px 0 0;
+  background:
+    url('../textures/paper.jpg'),
+    var(--paper-hi);
+  background-blend-mode: multiply, normal;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 -20px 60px rgba(3, 1, 18, 0.6);
+    inset 0 4px 0 -1px var(--paper-hi),
+    inset 0 5px 0 -1px var(--line),
+    0 -4px 14px rgba(40, 24, 8, 0.4);
   animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -286,9 +309,10 @@
   content: '';
   align-self: center;
   width: 44px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.28);
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgba(43, 33, 24, 0.3);
 }
 
 @keyframes sheet-up {
@@ -308,12 +332,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 13px;
   padding: 2px 0 6px;
 }
 
 .sheet-head .avatar {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .sheet-head h2 {
@@ -325,13 +349,15 @@
 
 .sheet .btn-big {
   min-height: 62px;
-  font-size: 23px;
+  font-size: 19px;
 }
 
 .sheet-note {
   margin: -4px 8px 4px;
-  font-size: 16px;
-  color: var(--muted);
+  font-size: 17.5px;
+  font-style: italic;
+  line-height: 1.2;
+  color: var(--ink-soft);
   text-align: center;
 }
 
@@ -339,7 +365,7 @@
 
 .picker-brand,
 .exit-brand {
-  font-size: 44px;
+  font-size: clamp(32px, 11.5vw, 44px);
   line-height: 1.1;
   text-align: center;
 }
@@ -352,36 +378,37 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
+  padding: 15px 14px 14px;
 }
 
+/* Where the name is written: a pale field with a gold line round it. */
 .name-form input {
   min-width: 0;
-  min-height: 70px;
-  padding: 0 16px;
-  border: 2px solid rgba(255, 207, 74, 0.7);
-  border-radius: 18px;
-  background: rgba(5, 4, 26, 0.6);
-  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45);
-  caret-color: var(--gold);
-  font-size: 28px;
-  font-weight: 800;
+  min-height: 68px;
+  padding: 0 14px;
+  border: 1.5px solid var(--gold-ink);
+  border-radius: 5px;
+  background: #fffdf6;
+  box-shadow: inset 0 2px 4px rgba(84, 60, 26, 0.2);
+  caret-color: var(--rubric);
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 700;
   text-align: center;
 }
 
 .name-form input::placeholder {
-  color: var(--muted);
-  font-weight: 600;
-  opacity: 0.75;
+  color: var(--ink-soft);
+  font-style: italic;
+  font-weight: 500;
+  opacity: 0.8;
 }
 
 .name-form input:focus {
   outline: none;
-  border-color: var(--gold-hi);
   box-shadow:
-    inset 0 3px 8px rgba(0, 0, 0, 0.45),
-    0 0 0 4px rgba(255, 207, 74, 0.28),
-    0 0 26px rgba(255, 207, 74, 0.3);
+    inset 0 2px 4px rgba(84, 60, 26, 0.2),
+    0 0 0 3px rgba(201, 163, 72, 0.5);
 }
 
 .name-grid {
@@ -390,6 +417,7 @@
   gap: 12px;
 }
 
+/* A name that can be tapped: a small stone plaque. */
 .name-button {
   display: flex;
   flex-direction: column;
@@ -397,42 +425,52 @@
   justify-content: center;
   gap: 2px;
   min-width: 0;
-  min-height: 74px;
+  min-height: 72px;
   padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.26);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
+  border: 1px solid rgba(43, 33, 24, 0.66);
+  border-radius: 6px;
+  background: linear-gradient(180deg, #fefaee 0%, #eadcbc 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 4px 0 rgba(4, 2, 20, 0.55),
-    0 10px 22px rgba(3, 1, 18, 0.4);
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.15;
+    inset 0 0 0 2px #fefaee,
+    inset 0 0 0 3px rgba(43, 33, 24, 0.22),
+    0 3px 0 rgba(84, 60, 26, 0.55),
+    0 5px 8px var(--shade);
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.12;
   overflow-wrap: anywhere;
   transition: transform 0.08s ease;
 }
 
 .name-button:active:not(:disabled) {
-  transform: translateY(3px);
+  transform: translateY(2px);
 }
 
 .name-button small {
-  font-size: 14px;
+  font-family: var(--font-display);
+  font-size: 12px;
   font-weight: 700;
-  color: var(--muted);
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
 }
 
 .name-button.is-online {
   opacity: 0.7;
 }
 
+/* A player whose phone dropped: their name is ruled in gold, to say "tap here". */
 .name-button.is-offline {
-  border-color: var(--gold);
+  border-color: var(--gold-ink);
+  box-shadow:
+    inset 0 0 0 2px #fefaee,
+    inset 0 0 0 3.5px var(--gold),
+    0 3px 0 rgba(122, 86, 12, 0.7),
+    0 5px 8px var(--shade);
 }
 
 .name-button.is-offline small {
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 
 /* ---------- "You're in" ---------- */
@@ -447,20 +485,21 @@
   font-size: clamp(28px, 5.6vh, 40px);
 }
 
+/* A green seal with a tick, on the corner of the token. */
 .check-badge {
   position: absolute;
   right: -8px;
   bottom: -4px;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 3px solid var(--night-2);
+  width: 34px;
+  height: 34px;
+  border: 2.5px solid var(--paper-hi);
   border-radius: 50%;
-  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
-  color: #04240f;
-  font-size: 20px;
-  font-weight: 900;
+  background: linear-gradient(180deg, #5f8f4e 0%, #3a652f 100%);
+  box-shadow: 0 0 0 1px #25461d;
+  color: var(--paper-hi);
+  font-size: 18px;
 }
 
 @keyframes pop-in {
@@ -472,7 +511,7 @@
 
 .roster-card {
   width: 100%;
-  padding: 12px 12px 14px;
+  padding: 13px 12px 14px;
 }
 
 .roster {
@@ -488,18 +527,20 @@
 .roster li {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   max-width: 100%;
-  padding: 5px 14px 5px 6px;
+  padding: 5px 13px 5px 8px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--glass-2);
-  font-size: 17px;
-  font-weight: 700;
+  border-radius: 5px;
+  background: rgba(230, 215, 182, 0.55);
+  font-size: 19px;
+  font-weight: 600;
 }
 
+/* This phone's own name is ruled in gold. */
 .roster li.is-me {
-  border-color: rgba(255, 207, 74, 0.75);
+  border-color: var(--gold-ink);
+  box-shadow: inset 0 0 0 1.5px var(--gold);
 }
 
 .roster li span:last-child {
@@ -510,7 +551,7 @@
 }
 
 .roster .avatar {
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .confirm-start {
@@ -522,13 +563,23 @@
 
 /* ---------- After leaving ---------- */
 
+/* The game's emblem, in gold. */
 .phone .big-icon {
-  font-size: 64px;
+  font-size: 62px;
+  color: var(--gold-ink);
 }
 
+/*
+ * The winner's token in its laurel wreath. It is 1em across, so the font size is its size:
+ * modest on a short screen, where the towers need the room, and grand on a tall one.
+ */
 .phone .trophy {
-  font-size: clamp(56px, 11vh, 84px);
-  line-height: 1.1;
+  font-size: clamp(72px, calc(34vh - 150px), 150px);
+}
+
+.trophy > .icon {
+  display: block;
+  color: #b08a2e;
 }
 
 /* ---------- Watching: the news in the middle, everyone's towers underneath ---------- */
@@ -547,35 +598,37 @@
 }
 
 .avatar-big {
-  font-size: 26px;
+  font-size: 25px;
 }
 
-/* On the phone of the player who will read: a nudge to get ready. */
+/* On the phone of the player who will read: a nudge to get ready, on a slip of gold. */
 .reader-note {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border: 1.5px solid rgba(255, 207, 74, 0.7);
-  border-radius: 999px;
-  background: rgba(255, 207, 74, 0.14);
-  color: var(--gold-hi);
-  font-size: 17px;
-  font-weight: 800;
+  gap: 9px;
+  padding: 8px 15px;
+  border: 1px solid var(--gold-ink);
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(236, 213, 143, 0.6) 0%, rgba(236, 213, 143, 0.34) 100%);
+  box-shadow: inset 0 0 0 2px rgba(251, 245, 230, 0.6);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
   line-height: 1.2;
+}
+
+.reader-note .icon {
+  font-size: 1.15em;
+  color: var(--gold-ink);
 }
 
 .standings {
   flex: none;
   width: 100%;
-  padding: 9px 10px 10px;
-  font-size: 14px;
+  padding: 10px 10px 10px;
+  font-size: 15px;
   line-height: 1.2;
   text-align: left;
-}
-
-.phone .standings {
-  border-radius: 18px;
 }
 
 .standings-head {
@@ -583,11 +636,11 @@
   justify-content: space-between;
   gap: 8px;
   margin: 0 4px 6px;
+  font-family: var(--font-display);
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
 }
 
 .standings ul {
@@ -604,35 +657,36 @@
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  padding: 2px 6px 2px 4px;
-  border-radius: 10px;
+  padding: 2px 6px 2px 5px;
+  border-radius: 4px;
 }
 
-/* This phone's own row. */
+/* This phone's own row is washed with gold. */
 .standing.is-me {
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  background: rgba(214, 180, 90, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(122, 86, 12, 0.32);
 }
 
 .standing .avatar {
-  font-size: 10px;
+  font-size: 9.5px;
 }
 
 /* The player who is up has a gold ring. */
 .standing.is-up .avatar {
   box-shadow:
-    inset 0 0.1em 0 rgba(255, 255, 255, 0.55),
-    0 0 0 0.2em var(--gold),
-    0 0 0.9em rgba(255, 207, 74, 0.9);
+    inset 0 0 0 0.08em rgba(255, 255, 255, 0.3),
+    0 0 0 0.12em var(--paper-hi),
+    0 0 0 0.34em var(--gold),
+    0 0 0 0.42em var(--gold-ink);
 }
 
 .standing-name {
   /* As wide as the longest name (up to a limit), so every tower starts at the same place. */
-  flex: 0 0 min(calc(var(--name-letters, 8) * 0.6em + 0.3em), var(--name-max, 6.3em));
+  flex: 0 0 min(calc(var(--name-letters, 8) * 0.5em + 0.9em), var(--name-max, 5.9em));
   display: flex;
   flex-direction: column;
   min-width: 0;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .standing-name span {
@@ -644,16 +698,16 @@
 /* "away" or "offline", under the name. */
 .standing-name small {
   margin-top: 1px;
+  font-family: var(--font-display);
   font-size: 8.5px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   line-height: 1;
-  text-transform: uppercase;
-  color: var(--gold);
+  color: var(--rubric);
 }
 
 .standing.is-me .standing-name {
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .standing.is-away .avatar,
@@ -664,28 +718,28 @@
   opacity: 0.45;
 }
 
-/* A tower on its side: a dark track as long as the climb, with the blocks laid along it. */
+/* A tower on its side: a groove as long as the climb, ruled into steps, with the blocks laid along it. */
 .mini-tower {
-  /* Sets the roundness and shine of the small blocks. */
+  /* Sets how fine the marble of the small blocks is. */
   --unit: 13px;
   position: relative;
   flex: 1;
   display: flex;
   height: 19px;
   min-width: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background:
     repeating-linear-gradient(
       90deg,
       transparent 0,
       transparent calc(100% / var(--cells) - 1px),
-      rgba(255, 255, 255, 0.09) calc(100% / var(--cells) - 1px),
-      rgba(255, 255, 255, 0.09) calc(100% / var(--cells))
+      rgba(43, 33, 24, 0.16) calc(100% / var(--cells) - 1px),
+      rgba(43, 33, 24, 0.16) calc(100% / var(--cells))
     ),
-    rgba(4, 2, 20, 0.5);
+    var(--paper-lo);
   box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.55),
-    0 1px 0 rgba(255, 255, 255, 0.07);
+    inset 0 1px 2px rgba(84, 60, 26, 0.4),
+    0 0 0 1px rgba(43, 33, 24, 0.2);
 }
 
 /* The gold line a tower must reach to win. */
@@ -696,9 +750,9 @@
   bottom: -2px;
   left: calc(var(--goal) / var(--cells) * 100% - 2px);
   width: 2.5px;
-  border-radius: 2px;
-  background: var(--gold);
-  box-shadow: 0 0 6px rgba(255, 207, 74, 0.9);
+  border-radius: 1px;
+  background: linear-gradient(180deg, var(--gold), var(--gold-ink));
+  box-shadow: 0 0 0 0.5px var(--gold-ink);
 }
 
 /* Each block is as wide as its size, so a Hard block is three times as long as an Easy one. */
@@ -706,28 +760,29 @@
   width: calc(var(--size) / var(--cells) * 100% - 1.5px);
   height: auto;
   margin-right: 1.5px;
-  border-radius: 4px;
+  border-radius: 2px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -3px 4px rgba(0, 0, 0, 0.25);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 0 1px rgba(30, 18, 6, 0.3);
 }
 
 .mini-tower .block-icon {
   font-size: 10.5px;
 }
 
-/* A one-step block is too narrow for its icon. */
+/* A one-step block is too narrow for its icon, and none has room for the crossed-swords mark. */
 .mini-tower .block.is-size-1 .block-icon,
-.mini-tower .block.is-won::after {
+.mini-tower .block-won {
   display: none;
 }
 
+/* The block won this turn is ringed with gold. */
 .mini-tower .block.is-new {
   z-index: 1;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 0 0 2px var(--gold),
-    0 0 10px 2px rgba(255, 207, 74, 0.8);
+    0 0 0 3px var(--gold-ink);
   animation: mini-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) 0.2s backwards;
 }
 
@@ -739,16 +794,17 @@
 }
 
 .standing-height {
-  flex: 0 0 1.4em;
+  flex: 0 0 1.5em;
   font-family: var(--font-display);
-  font-size: 17px;
-  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums lining-nums;
   line-height: 1;
   text-align: right;
 }
 
 .standing.is-winner .standing-height {
-  color: var(--gold);
+  color: var(--gold-ink);
 }
 
 /* ---------- Spinning the wheel ---------- */
@@ -763,7 +819,7 @@
 
 /* Kept on one line, so the wheel stays put when the words change as it starts to spin. */
 .spin-pad h1 {
-  font-size: min(31px, 7.7vw);
+  font-size: min(32px, 7.9vw);
   white-space: nowrap;
 }
 
@@ -788,15 +844,17 @@
 .spin-hint {
   display: flex;
   align-items: center;
-  min-height: 2.5em;
-  font-size: 16px;
-  line-height: 1.25;
-  color: var(--muted);
+  min-height: 2.4em;
+  font-size: 17.5px;
+  font-style: italic;
+  line-height: 1.2;
+  color: var(--ink-soft);
 }
 
 .spin-hint.is-warning {
-  color: var(--gold);
-  font-weight: 800;
+  color: var(--rubric);
+  font-style: normal;
+  font-weight: 700;
 }
 
 .spin-actions {
@@ -810,9 +868,10 @@
   min-width: 0;
   min-height: 64px;
   padding: 6px 10px;
-  border-radius: 18px;
-  font-size: 17px;
+  font-size: clamp(14.5px, 4.4vw, 17px);
   line-height: 1.15;
+  /* "Just spin it for me" breaks into two lines of about the same length. */
+  text-wrap: balance;
 }
 
 /* With no challenge to offer (switched off, or used up), the spin button is alone and takes the whole row. */
@@ -820,49 +879,49 @@
   grid-column: 1 / -1;
 }
 
-/* The challenge button: hot pink, so it stands apart from the gold and glass buttons. */
+/* The challenge button (wine red: see .btn-duel in theme.css), with the challenges left under its name. */
 .challenge-button {
-  --lip: #6d0a3c;
   flex-direction: column;
   gap: 7px;
-  border-color: #ffc1d8;
-  background: linear-gradient(180deg, #ff86b3 0%, #e11d74 52%, #b0125f 100%);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.5),
-    0 0.2em 0 var(--lip),
-    0 0.6em 1.6em rgba(225, 29, 116, 0.4);
-  color: #fff;
-}
-
-.phone .challenge-button {
-  text-shadow: 0 1px 2px rgba(80, 0, 40, 0.6);
 }
 
 .challenge-button .pips {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .challenge-button .pip:not(.is-lit) {
-  border-color: rgba(255, 255, 255, 0.6);
+  border-color: rgba(251, 245, 230, 0.7);
 }
 
+/* With no taller tower to challenge, it is a plain stone plaque. */
 .challenge-button:disabled {
-  --lip: rgba(4, 2, 20, 0.55);
-  border-color: rgba(255, 255, 255, 0.26);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 0.2em 0 var(--lip);
+  --face-hi: #fefaee;
+  --face-lo: #eadcbc;
+  --rule: rgba(43, 33, 24, 0.24);
+  --edge: rgba(43, 33, 24, 0.66);
+  --lip: rgba(84, 60, 26, 0.6);
+  background: linear-gradient(180deg, #fefaee 0%, #eadcbc 100%);
+  color: var(--ink);
+  text-shadow: none;
+}
+
+.challenge-button:disabled .icon {
+  color: var(--ink-soft);
+}
+
+.challenge-button:disabled .pip:not(.is-lit) {
+  border-color: var(--ink-soft);
 }
 
 .challenge-reason {
-  font-size: 14px;
+  font-size: 16px;
+  font-style: italic;
   line-height: 1.2;
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .spin-reader {
-  font-size: 17px;
+  font-size: 19px;
 }
 
 /* ---------- Challenge: picking a block from a taller tower ---------- */
@@ -882,68 +941,82 @@
 
 .back-button {
   justify-self: start;
-  min-height: 48px;
-  padding: 0 16px 0 12px;
-  border-radius: 16px;
-  font-size: 17px;
+  min-height: 46px;
+  padding: 0 14px 0 9px;
+  font-size: 15px;
 }
 
-.back-button span {
-  margin-top: -0.12em;
-  font-size: 1.4em;
-  line-height: 0.8;
+/* "Challenge", wherever it heads a screen: wine-red capitals with the crossed swords in gold. */
+.challenge-head h2,
+.challenge-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  color: var(--duel);
+  white-space: nowrap;
+}
+
+.challenge-head h2 .icon,
+.challenge-title .icon {
+  margin-right: 0.12em;
+  color: var(--gold-ink);
 }
 
 .challenge-head h2 {
-  white-space: nowrap;
+  font-size: 20px;
+}
+
+.challenge-title {
+  font-size: 24px;
 }
 
 .challenge-head .pips {
   justify-self: end;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .challenge-how {
-  font-size: 17px;
-  line-height: 1.3;
+  font-size: 19px;
+  line-height: 1.22;
   text-align: center;
 }
 
 .challenge-gone,
 .challenge-empty {
-  padding: 10px 14px;
-  font-size: 17px;
+  padding: 11px 14px;
+  font-size: 19px;
   font-weight: 700;
   text-align: center;
 }
 
 .challenge-gone {
-  border: 1.5px solid var(--gold);
-  border-radius: 16px;
-  background: rgba(255, 207, 74, 0.14);
-  color: var(--gold-hi);
+  border: 1px solid var(--gold-ink);
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(236, 213, 143, 0.6) 0%, rgba(236, 213, 143, 0.34) 100%);
+  box-shadow: inset 0 0 0 2px rgba(251, 245, 230, 0.6);
 }
 
 .target {
-  padding: 12px;
+  padding: 13px 12px 12px;
 }
 
 .target-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 2px 10px;
+  gap: 11px;
+  margin: 0 3px 10px;
 }
 
 .target-head .avatar {
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
 .target-name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 21px;
+  font-size: 23px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -951,16 +1024,17 @@
 .target-tower {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 
-/* The ground the tower stands on. */
+/* The ground the tower stands on: a step of pale stone. */
 .target-tower::after {
   content: '';
   height: 5px;
-  margin: 1px -2px 0;
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12));
+  margin: 1px -3px 0;
+  border-radius: 1px;
+  background: linear-gradient(180deg, var(--paper-lo), var(--paper-edge));
+  box-shadow: 0 0 0 1px rgba(43, 33, 24, 0.3);
 }
 
 /* A block that can be tapped: a harder block is taller, and none is shorter than a fingertip. */
@@ -972,7 +1046,7 @@
   gap: 10px;
   padding: 0 12px 0 14px;
   border: none;
-  font-size: 19px;
+  font-size: 17px;
   text-align: left;
   transition: transform 0.08s ease;
 }
@@ -984,36 +1058,30 @@
 /* The icons share one width, so the names line up down the tower. */
 .challenge-block .block-icon {
   flex: none;
+  justify-content: center;
   width: 36px;
-  font-size: calc(21px + 4px * var(--size));
-  text-align: center;
+  font-size: calc(19px + 4px * var(--size));
 }
 
 .challenge-block .block-label {
   flex: 1;
+  letter-spacing: 0.01em;
 }
 
+/* What a block is worth, on a small dark label. */
 .block-worth {
   position: relative;
   flex: none;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(4, 2, 20, 0.42);
-  font-size: 14px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-/* The words "⚔️ Challenge" wherever a challenge is on. */
-.challenge-title {
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: rgba(30, 18, 6, 0.38);
+  box-shadow: inset 0 0 0 1px rgba(251, 245, 230, 0.26);
   font-family: var(--font-display);
-  font-size: 26px;
-  letter-spacing: 0.03em;
-  line-height: 1.1;
-  color: #ff9cc2;
-  text-shadow:
-    0 0.06em 0 rgba(4, 2, 20, 0.55),
-    0 0 0.9em rgba(225, 29, 116, 0.7);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .challenge-terms {
@@ -1021,13 +1089,9 @@
   flex-direction: column;
   gap: 4px;
   width: 100%;
-  padding: 12px 14px;
-  font-size: 18px;
-  line-height: 1.3;
-}
-
-.phone .challenge-terms {
-  border-radius: 18px;
+  padding: 13px 15px;
+  font-size: 20px;
+  line-height: 1.25;
 }
 
 .challenge-terms b.is-right {
@@ -1043,30 +1107,34 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-size: 16px;
-  color: var(--muted);
+  font-size: 17.5px;
+  font-style: italic;
+  line-height: 1.2;
+  color: var(--ink-soft);
 }
 
 .challenge-cost .pips {
   font-size: 13px;
 }
 
-/* On the reader's card: what this question is for. */
+/* On the reader's card: what this question is for, on a slip tinted wine red. */
 .challenge-banner {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  border: 1.5px solid rgba(255, 134, 179, 0.7);
-  border-radius: 16px;
-  background: linear-gradient(180deg, rgba(225, 29, 116, 0.36) 0%, rgba(225, 29, 116, 0.16) 100%);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.25;
+  padding: 9px 13px;
+  border: 1px solid rgba(127, 29, 45, 0.62);
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgba(127, 29, 45, 0.13) 0%, rgba(127, 29, 45, 0.06) 100%);
+  box-shadow: inset 0 0 0 2px rgba(251, 245, 230, 0.55);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
-.challenge-banner > span:first-child {
-  font-size: 22px;
+.challenge-banner > .icon {
+  font-size: 23px;
+  color: var(--duel);
 }
 
 /* ---------- A block drawn big: the one a question is played for ---------- */
@@ -1086,19 +1154,21 @@
 }
 
 .stake .block-label {
-  font-size: calc(15px + 3px * var(--size));
+  font-size: calc(13px + 2px * var(--size));
 }
 
 /* The crossed-swords mark is for towers; here the words around the block say it. */
-.stake .block.is-won::after {
+.stake .block-won {
   display: none;
 }
 
 .stake-note {
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  color: var(--ink-soft);
 }
 
 /* ---------- Picking a category: Player's Choice, or a vote on Family's Choice ---------- */
@@ -1115,79 +1185,96 @@
   gap: 10px;
 }
 
-/* Each category's button is in its own color, like its wedge on the wheel. */
+/* Category buttons and tags are cut from the same colored marble as the blocks (see .block in theme.css). */
+.category-button,
+.category-pill {
+  background-color: var(--cat);
+  background-image: url('../textures/marble.jpg'), linear-gradient(180deg, var(--cat-hi) 0%, var(--cat) 48%, var(--cat-lo) 100%);
+  background-position:
+    var(--vein-x, 30%) var(--vein-y, 40%),
+    0 0;
+  background-size:
+    400px auto,
+    auto;
+  background-blend-mode: soft-light, normal;
+  color: var(--paper-hi);
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+}
+
+/* Each category's button is a small plaque in its own color, like its wedge on the wheel: the icon over the name. */
 .category-button {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
   min-height: 62px;
-  padding: 6px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  border-radius: 17px;
-  background: linear-gradient(180deg, var(--cat) 0%, var(--cat-lo) 100%);
+  padding: 6px 8px;
+  border: none;
+  border-radius: 5px;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -6px 10px rgba(0, 0, 0, 0.2),
-    0 4px 0 rgba(4, 2, 20, 0.55),
-    0 9px 18px rgba(3, 1, 18, 0.4);
-  color: #fff;
-  font-size: clamp(15px, 4.2vw, 18px);
-  font-weight: 800;
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(30, 18, 6, 0.3),
+    0 3px 0 rgba(54, 34, 12, 0.66),
+    0 5px 8px var(--shade);
+  font-size: clamp(14px, 4.4vw, 18px);
+  letter-spacing: 0.02em;
   line-height: 1.12;
-  text-align: left;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  text-align: center;
   transition:
     transform 0.08s ease,
     filter 0.15s ease;
 }
 
-/* With an odd number of categories, the last one takes the whole row. */
-.category-button:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-  justify-content: center;
-}
-
 .category-button:active:not(:disabled) {
-  transform: translateY(3px);
+  transform: translateY(2px);
 }
 
 .category-button .category-icon {
   margin: 0;
-  font-size: 1.45em;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+  font-size: 1.5em;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.4));
 }
 
-/* Once one is picked it glows gold, and the rest step back. */
+/* With an odd number of categories, the last one takes the whole row. */
+.category-button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* Once one is picked it is ringed with gold, and the rest step back. */
 .category-buttons.has-pick .category-button:not(.is-picked) {
-  filter: saturate(0.6) brightness(0.78);
+  filter: saturate(0.55) opacity(0.62);
 }
 
 .category-button.is-picked {
   opacity: 1;
-  border-color: var(--gold-hi);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.5),
-    0 0 0 3px var(--gold),
-    0 0 22px rgba(255, 207, 74, 0.65);
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 0 1px rgba(30, 18, 6, 0.3),
+    0 0 0 2px var(--paper-hi),
+    0 0 0 5px var(--gold),
+    0 0 0 6px var(--gold-ink);
 }
 
+/* A gold seal with a tick on the one that was picked. The tick is a small drawing, so it looks the same on every phone. */
 .category-button.is-picked::after {
-  content: '✓';
+  content: '';
   position: absolute;
-  top: -8px;
-  right: -6px;
-  display: grid;
-  place-items: center;
+  top: -9px;
+  right: -7px;
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
-  color: var(--gold-ink);
-  font-size: 15px;
-  font-weight: 900;
-  text-shadow: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.6 12.6L10 17L18.6 7' fill='none' stroke='%232b2118' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 70% no-repeat,
+    linear-gradient(180deg, var(--gold-hi), var(--gold));
+  box-shadow: 0 0 0 1px var(--gold-ink);
 }
 
 .vote-line {
@@ -1195,9 +1282,9 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-size: 16px;
-  line-height: 1.25;
-  color: var(--muted);
+  font-size: 17.5px;
+  line-height: 1.2;
+  color: var(--ink-soft);
   text-align: left;
 }
 
@@ -1213,7 +1300,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 13px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1230,44 +1317,41 @@
   opacity: 1;
 }
 
+/* A green seal with a tick on each voter whose vote is in. */
 .voter.has-voted::after {
-  content: '✓';
+  content: '';
   position: absolute;
-  right: -7px;
-  bottom: -5px;
-  display: grid;
-  place-items: center;
-  width: 19px;
-  height: 19px;
-  border: 2px solid var(--night-2);
+  right: -10px;
+  bottom: -7px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--paper-hi);
   border-radius: 50%;
-  background: var(--good);
-  color: #04240f;
-  font-size: 11px;
-  font-weight: 900;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5.6 12.6L10 17L18.6 7' fill='none' stroke='%23fbf5e6' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / 74% no-repeat,
+    var(--good);
 }
 
 /* ---------- Picking a difficulty ---------- */
 
-/* The category of this turn, as a glossy tag in its color. */
+/* The category of this turn, as a marble tag in its color. */
 .category-pill {
   align-self: center;
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  padding: 7px 22px 8px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 999px;
-  background: linear-gradient(180deg, var(--cat-hi) 0%, var(--cat) 46%, var(--cat-lo) 100%);
+  padding: 7px 20px 8px;
+  border-radius: 5px;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
-    0 4px 0 rgba(4, 2, 20, 0.5),
-    0 10px 24px rgba(3, 1, 18, 0.45);
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 28px;
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(30, 18, 6, 0.3),
+    0 3px 0 rgba(54, 34, 12, 0.66),
+    0 5px 8px var(--shade);
+  font-size: 22px;
+  letter-spacing: 0.03em;
   line-height: 1.15;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
 }
 
 /* The three difficulties, drawn as the blocks they win: one, two and three steps tall. */
@@ -1302,47 +1386,58 @@
 }
 
 .size-pips i {
-  width: 11px;
-  height: 11px;
-  border-radius: 3.5px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  width: 10px;
+  height: 10px;
+  border-radius: 1.5px;
+  background: var(--paper-hi);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
 }
 
 .difficulty-name {
   position: relative;
   flex: 1;
   font-family: var(--font-display);
-  font-size: calc(20px + 3px * var(--size));
-  line-height: 1.05;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+  font-size: calc(17px + 2px * var(--size));
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.08;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
 }
 
 .difficulty-name small {
   font-family: var(--font-body);
-  font-size: 0.62em;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-}
-
-.difficulty-landing {
-  position: relative;
-  flex: none;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(4, 2, 20, 0.42);
-  font-size: 16px;
-  font-weight: 800;
+  font-size: 0.8em;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
+/* Where the tower would get to, on a small dark label. */
+.difficulty-landing {
+  position: relative;
+  flex: none;
+  padding: 4px 11px;
+  border-radius: 3px;
+  background: rgba(30, 18, 6, 0.38);
+  box-shadow: inset 0 0 0 1px rgba(251, 245, 230, 0.26);
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* The one that was picked is ringed with gold. */
 .difficulty-block.is-chosen {
   opacity: 1;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
-    0 0 0 3px var(--gold),
-    0 0 26px rgba(255, 207, 74, 0.7);
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 0 1px rgba(30, 18, 6, 0.3),
+    0 0 0 2px var(--paper-hi),
+    0 0 0 5px var(--gold),
+    0 0 0 6px var(--gold-ink);
 }
 
 /* ---------- The reader's card ---------- */
@@ -1361,25 +1456,33 @@
   min-height: 68px;
 }
 
+/* The category and difficulty of the question. */
 .reader-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
   margin-top: 4px;
-  font-size: 20px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.reader-meta .category-icon {
+  margin-right: 0.4em;
+  font-size: 1.08em;
 }
 
 /* Easy, Medium or Hard, in its own color. */
 .difficulty-tag {
-  padding: 1px 10px;
-  border: 1.5px solid var(--d);
-  border-radius: 999px;
+  padding: 1px 9px 2px;
+  border: 1px solid var(--d);
+  border-radius: 3px;
   color: var(--d);
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.08em;
 }
 
 .reader-clock {
@@ -1388,39 +1491,41 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13.5px;
+  font-style: italic;
   line-height: 1.1;
-  color: var(--muted);
+  color: var(--ink-soft);
 }
 
 .reader-question {
-  padding: 14px 16px 16px;
-  font-size: 26px;
+  padding: 15px 17px 16px;
+  font-size: 28px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.2;
 }
 
+/* The answer, on a slip of gold with a double rule. */
 .reader-answer {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 16px 14px;
-  border: 2px solid var(--gold);
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(255, 207, 74, 0.17) 0%, rgba(255, 207, 74, 0.05) 100%);
-  box-shadow: 0 0 26px rgba(255, 207, 74, 0.14);
-  font-size: 18px;
+  padding: 13px 16px 14px;
+  border: 1px solid var(--gold-ink);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(236, 213, 143, 0.5) 0%, rgba(236, 213, 143, 0.26) 100%);
+  box-shadow:
+    inset 0 0 0 3px rgba(251, 245, 230, 0.7),
+    inset 0 0 0 4px rgba(122, 86, 12, 0.42),
+    0 2px 6px var(--shade);
+  font-size: 20px;
+  line-height: 1.2;
 }
 
 .reader-answer > strong {
   margin-top: -4px;
-  font-family: var(--font-display);
-  font-size: 29px;
-  font-weight: 400;
-  line-height: 1.15;
-  color: var(--gold);
-  text-shadow: 0 0.06em 0 rgba(4, 2, 20, 0.55);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.12;
 }
 
 .phone .reader-time-up,
@@ -1430,9 +1535,7 @@
 
 /* The clock at zero: a full red ring. */
 .clock-stopped {
-  box-shadow:
-    inset 0 0 0 4px var(--bad),
-    0 0 12px rgba(251, 113, 133, 0.6);
+  box-shadow: inset 0 0 0 4px var(--bad);
 }
 
 .ruling-buttons {
@@ -1444,19 +1547,19 @@
 .phone .ruling-buttons .btn-big {
   min-height: 82px;
   padding: 0.3em;
-  font-size: 26px;
+  font-size: 22px;
 }
 
+/* Skipping a bad question: a quiet button, so it is not tapped by mistake. */
 .btn-skip {
   width: 100%;
   min-height: 52px;
   margin-top: 2px;
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(43, 33, 24, 0.34);
+  background: rgba(251, 245, 230, 0.5);
   box-shadow: none;
-  color: var(--muted);
-  font-size: 17px;
-  font-weight: 700;
+  color: var(--ink-soft);
+  font-size: 15px;
 }
 
 .btn-skip:active:not(:disabled) {
@@ -1471,7 +1574,7 @@
 }
 
 .clock-mini .clock-number {
-  font-size: 21px;
+  font-size: 19px;
 }
 
 .clock-phone {
@@ -1480,42 +1583,27 @@
 }
 
 .clock-phone .clock-number {
-  font-size: clamp(46px, 8.6vh, 64px);
+  font-size: clamp(44px, 8.2vh, 60px);
 }
 
 /* ---------- Reveal ---------- */
 
 .reveal .verdict {
-  font-size: 50px;
+  font-size: 44px;
   line-height: 1;
   animation: pop-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
 
-.reveal.is-correct .verdict {
-  text-shadow:
-    0 0.055em 0 rgba(4, 2, 20, 0.55),
-    0 0 0.9em rgba(74, 222, 128, 0.6);
-}
-
-.reveal.is-wrong .verdict {
-  text-shadow:
-    0 0.055em 0 rgba(4, 2, 20, 0.55),
-    0 0 0.9em rgba(251, 113, 133, 0.5);
-}
-
 .reveal-answer {
   width: 100%;
-  padding: 10px 16px 12px;
+  padding: 11px 16px 13px;
 }
 
 .reveal-answer strong {
   display: block;
-  font-family: var(--font-display);
-  font-size: 27px;
-  font-weight: 400;
-  line-height: 1.15;
-  color: var(--gold);
-  text-shadow: 0 0.06em 0 rgba(4, 2, 20, 0.55);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.14;
 }
 
 .reveal .stake {
@@ -1530,7 +1618,7 @@
 
 /* A block a challenge failed to take is shown a little faded. */
 .stake.is-missed .block {
-  filter: saturate(0.55) brightness(0.8);
+  filter: saturate(0.5) opacity(0.72);
 }
 
 @keyframes block-drop {
@@ -1544,26 +1632,29 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 20px;
-  line-height: 1.3;
+  font-size: 21.5px;
+  line-height: 1.25;
 }
 
 /* The tower's height before and after. */
 .reveal-news b {
   font-family: var(--font-display);
-  font-size: 1.14em;
-  font-weight: 400;
-  color: var(--gold);
+  font-size: 1.02em;
+  font-weight: 700;
+  color: var(--gold-ink);
   white-space: nowrap;
 }
 
+.reveal-news b .icon {
+  font-size: 0.85em;
+  vertical-align: -0.08em;
+}
+
 .reveal-top {
-  font-family: var(--font-display);
   font-size: 25px;
-  color: var(--gold);
-  text-shadow:
-    0 0.06em 0 rgba(4, 2, 20, 0.55),
-    0 0 0.9em rgba(255, 207, 74, 0.6);
+  font-style: italic;
+  font-weight: 700;
+  color: var(--gold-ink);
 }
 
 /* Confetti covers the whole screen, wherever the screen that throws it sits. */
@@ -1576,19 +1667,20 @@
 
 /* ---------- Game over ---------- */
 
+/* The winner's wreath sways gently. */
 .finished .trophy {
-  filter: drop-shadow(0 0 22px rgba(255, 207, 74, 0.65));
   animation: trophy-bob 2.6s ease-in-out infinite;
 }
 
 @keyframes trophy-bob {
   50% {
-    transform: translateY(-8px) rotate(-4deg);
+    transform: translateY(-6px) rotate(-3deg);
   }
 }
 
 /* ---------- Messages ---------- */
 
+/* A note dropped on top of the page: dark, so it is noticed, with a gold rule. */
 .toast {
   position: fixed;
   top: max(12px, env(safe-area-inset-top));
@@ -1597,16 +1689,18 @@
   z-index: 30;
   max-width: 536px;
   margin: 0 auto;
-  padding: 14px 16px;
-  border: 1.5px solid var(--gold);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #4d3909 0%, #2e2106 100%);
+  padding: 14px 17px;
+  border: 1px solid #130d08;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #3b2a1d 0%, #2a1d13 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 184, 0.35),
-    0 14px 36px rgba(3, 1, 18, 0.65);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.3;
+    inset 0 0 0 3px #33241a,
+    inset 0 0 0 4px rgba(201, 163, 72, 0.6),
+    0 5px 12px rgba(40, 24, 8, 0.5);
+  color: var(--paper-hi);
+  font-size: 19.5px;
+  font-weight: 600;
+  line-height: 1.25;
   text-align: left;
   animation: toast-in 0.26s cubic-bezier(0.2, 1.3, 0.4, 1);
 }
@@ -1625,13 +1719,14 @@
   left: 0;
   z-index: 30;
   padding: 12px 12px max(12px, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, #be123c 0%, #86112f 100%);
+  border-top: 1px solid #621a11;
+  background: linear-gradient(180deg, #ad3024 0%, #8c2218 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 -10px 30px rgba(3, 1, 18, 0.55);
-  color: #fff;
-  font-size: 18px;
-  font-weight: 800;
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 -3px 8px rgba(40, 24, 8, 0.35);
+  color: var(--paper-hi);
+  font-size: 19.5px;
+  font-weight: 700;
   text-align: center;
 }
 
@@ -1651,7 +1746,7 @@
   }
 
   .phone .trophy {
-    font-size: clamp(56px, 11dvh, 84px);
+    font-size: clamp(72px, calc(34dvh - 150px), 150px);
   }
 
   .stake {
@@ -1672,7 +1767,7 @@
   }
 
   .clock-phone .clock-number {
-    font-size: clamp(46px, 8.6dvh, 64px);
+    font-size: clamp(44px, 8.2dvh, 60px);
   }
 }
 
@@ -1681,7 +1776,7 @@
 /* A big phone or a tablet has room for whole names in the list of towers. */
 @media (min-width: 480px) {
   .standings {
-    --name-max: 9.9em;
+    --name-max: 8.6em;
   }
 }
 
@@ -1692,35 +1787,94 @@
   .challenge-block {
     gap: 8px;
     padding: 0 10px 0 12px;
-    font-size: 18px;
+    font-size: 16px;
+  }
+
+  .challenge-block .block-icon {
+    width: 32px;
   }
 
   .block-worth {
     padding: 3px 8px;
-    font-size: 13px;
+  }
+
+  /* So the usual news of a challenge ("Uncle Bob took your Art & Music block.") stays on one line. */
+  .reveal-news {
+    font-size: 20px;
   }
 }
 
-/* The narrowest phones: smaller letters, so the longest category names are not cut short. */
+/* The narrowest phones: smaller letters and tighter boxes, so long names and lines still fit. */
 @media (max-width: 340px) {
-  .category-button {
-    gap: 5px;
-    padding: 6px 7px;
-    font-size: 14px;
+  .name-button {
+    padding: 8px 6px;
+    font-size: 22px;
   }
 
-  .category-button .category-icon {
-    font-size: 1.3em;
+  /* Smaller name tags, so two still fit side by side. */
+  .roster-card {
+    padding: 12px 8px 13px;
+  }
+
+  .roster {
+    gap: 7px;
+  }
+
+  .roster li {
+    gap: 7px;
+    padding: 4px 10px 4px 6px;
+    font-size: 17.5px;
+  }
+
+  .roster .avatar {
+    font-size: 10.5px;
+  }
+
+  .category-button {
+    padding: 6px 6px;
+  }
+
+  .challenge-terms {
+    padding: 11px 10px;
+    font-size: 19px;
+  }
+
+  /* "This uses your one challenge for this game." on one line. */
+  .challenge-cost {
+    gap: 8px;
+    font-size: 16px;
+  }
+
+  .difficulty-block {
+    gap: 8px;
+    padding: 0 10px 0 13px;
+  }
+
+  .difficulty-name {
+    font-size: calc(15.5px + 2px * var(--size));
+  }
+
+  .difficulty-landing {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+
+  .back-button {
+    padding: 0 11px 0 7px;
+  }
+
+  .challenge-head h2 {
+    font-size: 18px;
   }
 
   .target {
-    padding: 10px 8px;
+    padding: 11px 8px 10px;
   }
 
   .challenge-block {
     gap: 6px;
     padding: 0 8px 0 9px;
-    font-size: 15.5px;
+    font-size: 14.5px;
   }
 
   .challenge-block .block-icon {
@@ -1730,7 +1884,11 @@
 
   .block-worth {
     padding: 3px 7px;
-    font-size: 12px;
+    font-size: 11.5px;
+  }
+
+  .phone .ruling-buttons .btn-big {
+    font-size: 20px;
   }
 }
 
@@ -1741,6 +1899,12 @@
  * the two ruling buttons stay on the screen in a challenge too, when its banner takes some room.
  */
 @media (max-height: 700px) {
+  /* The terms of a challenge, a little tighter, so the way back stays on the screen under them. */
+  .challenge-terms {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
   .reader {
     gap: 9px;
   }
@@ -1751,13 +1915,13 @@
 
   .challenge-banner {
     padding: 7px 12px;
-    font-size: 16px;
+    font-size: 17.5px;
   }
 
   .reader-question {
     padding: 12px 15px 13px;
-    font-size: 24px;
-    line-height: 1.27;
+    font-size: 26px;
+    line-height: 1.17;
   }
 
   .reader-answer {
@@ -1766,12 +1930,12 @@
   }
 
   .reader-answer > strong {
-    font-size: 27px;
+    font-size: 28px;
   }
 
   .phone .ruling-buttons .btn-big {
     min-height: 68px;
-    font-size: 24px;
+    font-size: 21px;
   }
 
   .btn-skip {
@@ -1786,13 +1950,17 @@
  * a touch tighter there, so the buttons that matter stay on the screen without scrolling.
  */
 @media (max-height: 600px) {
+  .phone {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
   .phone h1 {
-    font-size: 27px;
+    font-size: 28px;
   }
 
   .phone-body {
     gap: 10px;
-    padding-top: 10px;
+    padding-top: 8px;
   }
 
   .center-stack,
@@ -1815,7 +1983,7 @@
 
   .phone .btn-big {
     min-height: 58px;
-    font-size: 23px;
+    font-size: 19px;
   }
 
   .category-buttons {
@@ -1823,7 +1991,14 @@
   }
 
   .category-button {
+    gap: 1px;
     min-height: 54px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .category-button .category-icon {
+    font-size: 1.25em;
   }
 
   /* The blocks still grow with the difficulty, only less steeply than one, two and three steps. */
@@ -1835,8 +2010,12 @@
     height: calc(20px + 30px * var(--size));
   }
 
+  .challenge-title {
+    font-size: 21px;
+  }
+
   .reveal .verdict {
-    font-size: 42px;
+    font-size: 38px;
   }
 
   .avatar-big {
@@ -1862,40 +2041,40 @@
 
   .reader-meta {
     margin-top: 2px;
-    font-size: 18px;
+    font-size: 16px;
   }
 
   .challenge-banner {
     padding: 6px 12px;
-    font-size: 15px;
+    font-size: 16.5px;
   }
 
   .reader-question {
     padding: 10px 14px 12px;
-    font-size: 22px;
-    line-height: 1.25;
+    font-size: 24px;
+    line-height: 1.15;
   }
 
   .reader-answer {
     gap: 5px;
-    padding: 8px 14px 10px;
-    font-size: 16px;
+    padding: 9px 14px 10px;
+    font-size: 18px;
   }
 
   .reader-answer > strong {
     margin-top: -3px;
-    font-size: 25px;
+    font-size: 26px;
   }
 
   .phone .ruling-buttons .btn-big {
     min-height: 60px;
-    font-size: 23px;
+    font-size: 20px;
   }
 
   .btn-skip {
     min-height: 44px;
     margin-top: 0;
-    font-size: 16px;
+    font-size: 14.5px;
   }
 }
 

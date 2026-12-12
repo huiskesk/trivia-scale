@@ -110,7 +110,7 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 - [ ] If nobody taps anything for 30 seconds, the TV says "Time's up!" and waits for the reader.
 - [ ] Lock a phone or close its tab mid-game. The TV marks the player offline. Unlock the phone, or rescan the small **Rejoin** code on the TV and tap your name, and the player is back in their seat.
 - [ ] **Challenge:** once another tower is taller than yours, the **Challenge** button under your wheel lights up. Tap it, pick a block and tap **Challenge!** The TV shows who challenges whom, and for which block.
-- [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, your challenge mark (the gold diamond) goes dark, and on your next turn the **Challenge** button is gone.
+- [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, your challenge mark (the gold diamond) goes hollow, and on your next turn the **Challenge** button is gone.
 - [ ] On a phone, tap **⋯**, then **Leave the game**. The TV marks the player away and skips their turns. **Rejoin the game** brings them back with the same tower.
 - [ ] **⋯** → **End the game for everyone** sends everyone back to the lobby.
 - [ ] Play until a tower reaches the gold line at step 16. The TV shows the winner. **Play again** on a phone, or **New game** on the TV, goes back to the lobby with everyone still joined.
@@ -126,6 +126,7 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 | How many challenges each player gets (1 now) | `challengesPerGame` in `shared/config.ts` (0 turns challenges off) |
 | The wheel's wedges and their order | `WHEEL` in `shared/config.ts` |
 | The colors and icons of the categories (wedges and blocks) | `client/src/ui.tsx` |
+| How each icon is drawn | `client/src/icons.tsx` |
 | The colors, fonts and background of every screen | `client/src/styles/theme.css` |
 
 Restart the game server after editing (in Replit, press Stop, then Run).
@@ -146,12 +147,20 @@ The held-back set is small. If the reviewer uses up a category's held-back quest
 
 ## The TV screen
 
-- **The towers, on the left.** Each player has a lane, in turn order. Their blocks stack up from the floor toward the gold line at step 16, and a token with their initials stands on top with the tower's height. Each block has the color and icon of its category, and it is 1, 2 or 3 steps tall. Under each lane are the player's name, a tag (**Up**, **Reads**, **Defends**, **Offline** or **Away**) and the challenges they have left.
-- **While a question is live,** a dashed outline on the tower shows the block the player is going for. A right answer drops the block into it. In a challenge, the block at stake glows on the other tower, and flies across if the challenger is right.
-- **The stage, on the right.** It shows what is happening now: the QR code to join, the wheel, the Player's Choice and Family's Choice boards, the blocks to pick from, the answer clock, the challenge, the answer, and the winner.
-- **The bar at the top of the stage** shows the turn number, the small **Rejoin** code and **End game**.
+- **The towers, on the left.** Each player has a lane, in turn order. Their blocks stack up from the floor toward the gold line at step 16, and a token with their initials stands on top with the tower's height. Each block is marble in the color of its category, carries the category's icon, and is 1, 2 or 3 steps tall. The scale beside the towers is in Roman numerals. Under each lane are the player's name, a tag (**Up**, **Reads**, **Defends**, **Offline** or **Away**) and the challenges they have left.
+- **While a question is live,** a dashed outline on the tower shows the block the player is going for. A right answer drops the block into it. In a challenge, the block at stake has a gold ring round it on the other tower, and flies across if the challenger is right.
+- **The stage, on the right.** It shows what is happening now: the QR code to join, the wheel, the Player's Choice and Family's Choice boards, the blocks to pick from, the answer clock, the challenge, the answer, and the winner, whose token is crowned with laurel.
+- **The bar at the top of the stage** shows the turn number (in Roman numerals), the small **Rejoin** code and **End game**.
 
-Every screen uses the same look: a night sky, blocks in ten category colors, and two fonts, Lilita One and Outfit. The fonts are in `client/src/fonts/` with their licenses (SIL Open Font License), so the game needs no internet connection for them.
+## The look
+
+Every screen looks like a page of an old book about Roman building:
+
+- **Parchment and ink.** Phones are a page of parchment. The TV is two pages lying on a dark desk. Text is dark ink, headings and instructions are red, and gold leaf marks what matters.
+- **Two fonts.** Cinzel (Roman capitals, after letters cut in stone) for titles, labels and buttons, and EB Garamond (a book face from the 1500s) for sentences and for the digits. Both are in `client/src/fonts/` with their licenses (SIL Open Font License), so the game needs no internet connection for them.
+- **Roman numerals where they decorate, plain digits where they count.** The marks on the towers' scale and the turn number are Roman numerals. Scores, clocks and block sizes stay plain digits, so they read at a glance.
+- **Marble blocks and a brass wheel.** Blocks are colored marble, and the wheel is drawn as a brass instrument with a compass rose at its hub. The paper grain and the marble veins are two small pictures in `client/src/textures/`.
+- **Engraved icons.** The game draws its own icons (`client/src/icons.tsx`) instead of using emoji, so they look the same on every phone and TV.
 
 ## How it's built
 
@@ -160,12 +169,14 @@ A Node.js server (Express + Socket.IO) holds the game. A React front end has two
 ```
 client/              React front end (built with Vite)
   src/Wheel.tsx      the category wheel, on the TV and on the phone of the player who is up
-  src/ui.tsx         parts every screen uses: blocks, tokens, category colors, the sky, confetti
+  src/ui.tsx         parts every screen uses: blocks, tokens, category colors, the backdrop, confetti
+  src/icons.tsx      the game's own icons
   src/host/          the TV screen: the towers (Towers.tsx) and the stage (HostApp.tsx)
   src/play/          the phone screen: name entry, the wheel, the challenge picker, the votes,
                      the reader's view, the towers and the menu
   src/styles/        theme.css (every screen), tv.css and phone.css
   src/fonts/         the two fonts and their licenses
+  src/textures/      the paper grain and the marble veins
 server/
   game.ts            the rules: turn order, the wheel, votes, reader, blocks, challenges, ruling, leaving, winner
   questions.ts       checks the question file and deals the questions
