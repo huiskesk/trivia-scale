@@ -1,4 +1,5 @@
 {
-  "_note": "Names a phone can tap instead of typing. Players type their own name when they join, so this list is optional: add your family's names here if you like.",
-  "names": ["Kevin"]
+  "_note": "names: names a phone can tap instead of typing (optional, since players type their own name). reviewer: the player who reviews the questions; their own turns only get the reserved questions they have never seen, so they must join under this name.",
+  "names": ["Kevin"],
+  "reviewer": "Kevin"
 }

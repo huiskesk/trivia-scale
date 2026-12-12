@@ -24,6 +24,11 @@ Keep the existing `client/`, `server/`, `shared/`, `data/`, and `tests/` structu
 ## State and content
 
 The running game is held in server memory. Restarting the server clears it.
-Questions are in `data/questions.json`; the name list is in `data/family.json`.
+Questions are in `data/questions.json`; the name list and the reviewer's name are in `data/family.json`.
 The question bank has 300 questions (10 per category and difficulty), marked `unreviewed` until a person checks them.
+75 of them have `"reserved": true`: they are held back from the reviewer, who is only asked those in a game. Keep that split when editing questions.
 Publishing is separate from running the workspace; preserve the existing deployment settings unless asked to change them.
+
+## Look and fonts
+
+The fonts (Lilita One, Outfit) are files in `client/src/fonts/`, not npm packages or web links. Do not add font packages or change `package.json` or `package-lock.json` for them.

@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import type { Category, Difficulty, Settings } from '../shared/config';
 import { Game } from '../server/game';
 import { loadQuestions } from '../server/questions';
+import type { Block } from '../shared/types';
 
 export const QUESTIONS_FILE = fileURLToPath(new URL('../data/questions.json', import.meta.url));
 export const questions = loadQuestions(QUESTIONS_FILE);
@@ -19,13 +20,23 @@ export function seededRandom(seed = 1): () => number {
   };
 }
 
-export function newGame(seed = 1, family = ['Kevin', 'Ann', 'Ben'], settings: Partial<Settings> = {}): Game {
-  return new Game({ questions, family, random: seededRandom(seed), settings });
+export function newGame(
+  seed = 1,
+  family = ['Kevin', 'Ann', 'Ben'],
+  settings: Partial<Settings> = {},
+  reviewer: string | null = null,
+): Game {
+  return new Game({ questions, family, reviewer, random: seededRandom(seed), settings });
 }
 
 /** A game that has started with these players, each with their phone connected. */
-export function startedGame(names: string[], seed = 1, settings: Partial<Settings> = {}): Game {
-  const game = newGame(seed, undefined, settings);
+export function startedGame(
+  names: string[],
+  seed = 1,
+  settings: Partial<Settings> = {},
+  reviewer: string | null = null,
+): Game {
+  const game = newGame(seed, undefined, settings, reviewer);
   for (const name of names) {
     const joined = game.join(name);
     if (!joined.ok) throw new Error(`Could not join ${name}: ${joined.reason}`);
@@ -34,6 +45,20 @@ export function startedGame(names: string[], seed = 1, settings: Partial<Setting
   const started = game.start();
   if (!started.ok) throw new Error(started.error);
   return game;
+}
+
+/** Test setup: gives a player a tower, from the bottom up, as if they had won these blocks. */
+export function giveTower(game: Game, playerId: string, blocks: Array<[Category, Difficulty]>): Block[] {
+  const seat = game.seatById(playerId)!;
+  seat.blocks = blocks.map(([category, difficulty], index) => ({
+    id: `${seat.name}-${index}`,
+    category,
+    difficulty,
+    size: game.settings.stepsFor[difficulty],
+    wonFrom: null,
+  }));
+  seat.step = seat.blocks.reduce((total, block) => total + block.size, 0);
+  return seat.blocks;
 }
 
 // The helpers below drive a game whose clock is faked with vi.useFakeTimers().

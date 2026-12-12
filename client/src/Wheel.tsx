@@ -1,15 +1,20 @@
-// The category wheel: 12 wedges, with a pointer at the top that ticks as each wedge goes by.
-// The TV shows it big. The phone of the player who is up shows it too, and there a finger can
-// flick it round: the harder the flick, the longer it spins. The server decides where it lands,
-// and every screen animates the same spin from wherever its wheel happens to be.
+// The category wheel: 12 wedges inside a gold rim with a ring of lights, and a pointer at the top
+// that ticks as each wedge goes by. The TV shows it big. The phone of the player who is up shows it
+// too, and there a finger can flick it round: the harder the flick, the longer it spins. The server
+// decides where it lands, and every screen animates the same spin from wherever its wheel happens to be.
 
-import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { FAMILYS_CHOICE, PLAYERS_CHOICE, WHEEL, type Wedge } from '../../shared/config';
 import type { SpinInfo } from '../../shared/types';
 import { cx, WEDGE_COLORS, WEDGE_ICONS } from './ui';
 
 const SLICE = 360 / WHEEL.length;
 const RADIUS = 100;
+/** Lights round the rim: two to a wedge. */
+const BULBS = WHEEL.length * 2;
+const BULB_RADIUS = RADIUS + 6.2;
+/** Degrees per millisecond the TV's wheel drifts while it waits for a flick. */
+const IDLE_SPEED = 0.006;
 /** Labels run along the radius between the hub and the icon. */
 const LABEL_FROM = 22;
 const LABEL_TO = 76;
@@ -76,10 +81,13 @@ interface WheelProps {
   onFlick?: (strength: number) => void;
   /** Called when a drag ends too slowly to count as a flick. */
   onWeakFlick?: () => void;
+  /** Turn slowly while waiting for a spin, so the TV's wheel never sits dead still. */
+  idle?: boolean;
   className?: string;
 }
 
-export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, onWeakFlick, className }: WheelProps) {
+export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, onWeakFlick, idle = false, className }: WheelProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const rotorRef = useRef<SVGGElement>(null);
   const pointerRef = useRef<SVGSVGElement>(null);
@@ -118,6 +126,23 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // While it waits for a spin, the TV's wheel drifts slowly.
+  const waiting = idle && !spin;
+  useEffect(() => {
+    if (!waiting) return;
+    let last = performance.now();
+    let frame = requestAnimationFrame(function drift(now: number) {
+      turnTo(angle.current + (now - last) * IDLE_SPEED);
+      last = now;
+      frame = requestAnimationFrame(drift);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      restingAngle = mod(angle.current, 360);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting]);
+
   // Play each spin once, from wherever this wheel is now. A screen that loads in the middle of a
   // spin joins it part way through, and one that loads after it shows where it landed.
   const spinKey = spin?.startedAt ?? null;
@@ -128,6 +153,8 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
     const to = spinEnd(from, spin);
     const startedHere = spin.startedAt - latest.current.clockOffset;
     let frame = 0;
+    // The rim lights race while the wheel turns.
+    rootRef.current?.classList.add('is-spinning');
     const step = () => {
       const progress = Math.min(1, Math.max(0, (Date.now() - startedHere) / spin.duration));
       turnTo(from + (to - from) * easeOut(progress));
@@ -136,10 +163,14 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
         return;
       }
       restingAngle = mod(to, 360);
+      rootRef.current?.classList.remove('is-spinning');
       latest.current.onStop?.(spin.startedAt);
     };
     step();
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      rootRef.current?.classList.remove('is-spinning');
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spinKey]);
 
@@ -206,10 +237,10 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
   };
 
   return (
-    <div className={cx('wheel', flickable && 'is-flickable', landedWedge !== null && 'has-landed', className)}>
+    <div ref={rootRef} className={cx('wheel', flickable && 'is-flickable', landedWedge !== null && 'has-landed', className)}>
       <svg
         ref={svgRef}
-        viewBox="-104 -104 208 208"
+        viewBox="-114 -114 228 228"
         role="img"
         aria-label="The category wheel"
         onPointerDown={onPointerDown}
@@ -217,7 +248,38 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <circle className="wheel-shadow" r={RADIUS + 2} />
+        <defs>
+          {/* Each wedge shades from dark at the hub to light at the rim. */}
+          {WHEEL.map((wedge, index) => {
+            const [light, main, dark] = WEDGE_COLORS[wedge];
+            return (
+              <radialGradient key={wedge} id={`wedge-fill-${index}`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={RADIUS}>
+                <stop offset="0.12" stopColor={dark} />
+                <stop offset="0.62" stopColor={main} />
+                <stop offset="1" stopColor={light} />
+              </radialGradient>
+            );
+          })}
+          <linearGradient id="wheel-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#fff3c4" />
+            <stop offset="0.3" stopColor="#ffcf4a" />
+            <stop offset="0.55" stopColor="#b9770e" />
+            <stop offset="0.75" stopColor="#ffe08a" />
+            <stop offset="1" stopColor="#e08a00" />
+          </linearGradient>
+          <radialGradient id="wheel-hub-fill" cx="0.35" cy="0.3" r="0.9">
+            <stop offset="0" stopColor="#fffbe6" />
+            <stop offset="0.35" stopColor="#ffd75e" />
+            <stop offset="1" stopColor="#a35f00" />
+          </radialGradient>
+          <radialGradient id="wheel-gloss-fill" cx="0.3" cy="0.2" r="0.85">
+            <stop offset="0" stopColor="#fff" stopOpacity="0.34" />
+            <stop offset="0.45" stopColor="#fff" stopOpacity="0.05" />
+            <stop offset="1" stopColor="#000" stopOpacity="0.22" />
+          </radialGradient>
+        </defs>
+
+        <circle className="wheel-housing" r={RADIUS + 12} />
         <g ref={rotorRef}>
           {WHEEL.map((wedge, index) => {
             const start = index * SLICE;
@@ -225,10 +287,10 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
             const size = labelSize(lines);
             const light = wedge === PLAYERS_CHOICE || wedge === FAMILYS_CHOICE;
             return (
-              <g key={wedge} className={cx('wedge', landedWedge === index && 'is-landed')}>
+              <g key={wedge} className={cx('wedge', light && 'is-light', landedWedge === index && 'is-landed')}>
                 <path
                   d={`M 0 0 L ${point(start, RADIUS)} A ${RADIUS} ${RADIUS} 0 0 1 ${point(start + SLICE, RADIUS)} Z`}
-                  fill={WEDGE_COLORS[wedge]}
+                  fill={`url(#wedge-fill-${index})`}
                 />
                 <g transform={`rotate(${start + SLICE / 2})`}>
                   <text className="wedge-icon" y={-86} textAnchor="middle" dominantBaseline="central">
@@ -239,7 +301,6 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
                     transform={`translate(0 ${-(LABEL_FROM + LABEL_TO) / 2}) rotate(-90)`}
                     textAnchor="middle"
                     fontSize={size}
-                    fill={light ? '#1d1400' : '#fff'}
                   >
                     {lines.map((line, lineIndex) => (
                       <tspan key={line} x={0} y={(lineIndex - (lines.length - 1) / 2) * size * 1.08} dominantBaseline="central">
@@ -256,11 +317,34 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
             return <circle key={wedge} className="wheel-peg" cx={x} cy={y} r={2} />;
           })}
         </g>
-        <circle className="wheel-rim" r={RADIUS} />
+        <circle className="wheel-gloss" r={RADIUS} />
+        <circle className="wheel-rim" r={RADIUS + 1.2} />
+        {Array.from({ length: BULBS }, (_, index) => {
+          const [x, y] = point((index * 360) / BULBS, BULB_RADIUS).split(' ');
+          return (
+            <circle
+              key={index}
+              className={cx('wheel-bulb', index % 2 === 1 && 'is-odd')}
+              cx={x}
+              cy={y}
+              r={2.5}
+              style={{ '--i': index } as CSSProperties}
+            />
+          );
+        })}
         <circle className="wheel-hub" r={15} />
+        <circle className="wheel-hub-cap" r={6.5} />
       </svg>
-      <svg ref={pointerRef} className="wheel-pointer" viewBox="0 0 20 26" aria-hidden="true">
-        <path d="M2 2 H18 L10 24 Z" />
+      <svg ref={pointerRef} className="wheel-pointer" viewBox="0 0 24 31" aria-hidden="true">
+        <defs>
+          <linearGradient id="wheel-pointer-fill" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#fff6cf" />
+            <stop offset="0.5" stopColor="#ffcf4a" />
+            <stop offset="1" stopColor="#d98200" />
+          </linearGradient>
+        </defs>
+        <path d="M12 30 L3.4 12.6 A9.7 9.7 0 1 1 20.6 12.6 Z" />
+        <circle cx="12" cy="9.2" r="3.4" />
       </svg>
     </div>
   );

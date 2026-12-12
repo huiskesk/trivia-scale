@@ -1,16 +1,22 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HostApp } from './host/HostApp';
-import { Landing } from './Landing';
-import { PlayApp } from './play/PlayApp';
-import './styles.css';
+import './styles/theme.css';
 
 // One app, three addresses: /host is the TV, /play is a phone, / is a start page.
+// Each address loads only the code and styles for its own screen.
 const path = window.location.pathname.replace(/\/+$/, '') || '/';
-const App = path === '/host' ? HostApp : path === '/play' ? PlayApp : Landing;
+const App = lazy(() =>
+  path === '/host'
+    ? import('./host/HostApp').then((module) => ({ default: module.HostApp }))
+    : path === '/play'
+      ? import('./play/PlayApp').then((module) => ({ default: module.PlayApp }))
+      : import('./Landing').then((module) => ({ default: module.Landing })),
+);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={null}>
+      <App />
+    </Suspense>
   </StrictMode>,
 );

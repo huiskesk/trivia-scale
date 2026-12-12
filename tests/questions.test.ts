@@ -14,6 +14,17 @@ describe('the question file', () => {
     }
   });
 
+  it('holds back 75 questions from the reviewer: 2 or 3 for every category and difficulty', () => {
+    expect(questions.filter((q) => q.reserved)).toHaveLength(75);
+    for (const category of CATEGORIES) {
+      for (const difficulty of DIFFICULTIES) {
+        const held = questions.filter((q) => q.reserved && q.category === category && q.difficulty === difficulty);
+        expect(held.length, `${category} / ${difficulty}`).toBeGreaterThanOrEqual(2);
+        expect(held.length, `${category} / ${difficulty}`).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+
   it('gives every question a unique id, an era, a question and an answer', () => {
     expect(new Set(questions.map((q) => q.id)).size).toBe(questions.length);
     for (const q of questions) {

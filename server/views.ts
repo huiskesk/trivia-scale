@@ -10,11 +10,22 @@ export function publicView(game: Game): PublicView {
   const revealed = game.phase === 'reveal' || game.phase === 'finished';
   return {
     phase: game.phase,
-    players: game.seats.map(({ id, name, color, step, connected, away }) => ({ id, name, color, step, connected, away })),
+    players: game.seats.map(({ id, name, color, step, blocks, challengesLeft, connected, away }) => ({
+      id,
+      name,
+      color,
+      step,
+      blocks,
+      challengesLeft,
+      connected,
+      away,
+    })),
     turn: turn && {
       number: turn.number,
       playerId: turn.playerId,
       readerId: turn.readerId,
+      challenge: turn.challenge,
+      block: turn.block,
       spin: turn.spin,
       wedge: turn.wedge,
       options: turn.options,
@@ -37,6 +48,7 @@ export function publicView(game: Game): PublicView {
     rules: {
       trackLength: settings.trackLength,
       stepsFor: settings.stepsFor,
+      challengesPerGame: settings.challengesPerGame,
       voteSeconds: settings.voteSeconds,
       answerSeconds: settings.answerSeconds,
       minPlayers: settings.minPlayers,

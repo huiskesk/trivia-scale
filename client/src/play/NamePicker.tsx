@@ -59,9 +59,16 @@ export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (m
     if (typedName.trim()) pick(typedName);
   };
 
+  const brand = (
+    <p className="picker-brand">
+      <Brand />
+    </p>
+  );
+
   if (confirmName) {
     return (
       <div className="picker center-stack phone-body">
+        {brand}
         <h1>Is this you?</h1>
         <p>
           <strong>{confirmName}</strong> is already playing on another phone. Move {confirmName} to this phone?
@@ -87,7 +94,7 @@ export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (m
           disabled={busy || (choice.status === 'free' && !view.canJoin)}
           onClick={() => pick(choice.name)}
         >
-          {choice.name}
+          <span>{choice.name}</span>
           {choice.status === 'online' && <small>playing</small>}
           {choice.status === 'offline' && <small>tap to rejoin</small>}
         </button>
@@ -98,9 +105,7 @@ export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (m
   if (inGame) {
     return (
       <div className="picker phone-body">
-        <p className="center">
-          <Brand />
-        </p>
+        {brand}
         <h1 className="center">Who are you?</h1>
         <p className="muted center">A game is under way. Tap your name to get back in.</p>
         {nameButtons}
@@ -111,13 +116,11 @@ export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (m
 
   return (
     <div className="picker phone-body">
-      <p className="center">
-        <Brand />
-      </p>
+      {brand}
       {view.canJoin ? (
         <>
           <h1 className="center">What's your name?</h1>
-          <form className="name-form" onSubmit={submitTypedName}>
+          <form className="name-form glass" onSubmit={submitTypedName}>
             <input
               value={typedName}
               maxLength={16}

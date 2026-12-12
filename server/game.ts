@@ -1,8 +1,9 @@
-// The rules of a game: who is up, who reads, where the wheel lands, which question is dealt, who moves where.
+// The rules of a game: who is up, who reads, where the wheel lands, which question is dealt, whose tower grows.
 // This file knows nothing about phones or sockets; server/app.ts connects it to the screens.
 
 import { randomUUID } from 'node:crypto';
 import {
+  canChallenge,
   CATEGORIES,
   DEFAULT_SETTINGS,
   FAMILYS_CHOICE,
@@ -13,7 +14,7 @@ import {
   type Settings,
   type Wedge,
 } from '../shared/config';
-import type { Phase, Question, Ruling, SpinInfo } from '../shared/types';
+import type { Block, ChallengeInfo, Phase, Question, Ruling, SpinInfo } from '../shared/types';
 import { QuestionDeck } from './questions';
 
 /** Token colors, chosen to stand apart on a dark TV screen. */
@@ -30,7 +31,11 @@ export interface Seat {
   token: string;
   name: string;
   color: string;
+  /** How tall the tower is: always the sizes of `blocks` added up. */
   step: number;
+  /** The tower, from the bottom up. */
+  blocks: Block[];
+  challengesLeft: number;
   connected: boolean;
   /** True while the player sits out a game they left. Their turns are skipped and they don't read. */
   away: boolean;
@@ -51,6 +56,10 @@ export interface Turn {
   number: number;
   playerId: string;
   readerId: string;
+  /** Set when the player challenged for a block instead of spinning. */
+  challenge: ChallengeInfo | null;
+  /** The block the player won this turn, once the reader has ruled. */
+  block: Block | null;
   spin: SpinInfo | null;
   wedge: Wedge | null;
   /** The categories on offer for Player's Choice or Family's Choice. */
@@ -75,6 +84,8 @@ export type JoinOutcome =
 export interface GameOptions {
   questions: Question[];
   family?: string[];
+  /** The player who reviews the questions. Their turns draw only from the reserved questions. */
+  reviewer?: string | null;
   settings?: Partial<Settings>;
   /** Random numbers in [0, 1). Tests pass a seeded one. */
   random?: () => number;
@@ -96,6 +107,7 @@ export class Game {
 
   private readonly deck: QuestionDeck;
   private readonly family: string[];
+  private readonly reviewer: string | null;
   private readonly random: () => number;
   private readonly onChange: () => void;
   private readonly log: (message: string) => void;
@@ -111,6 +123,7 @@ export class Game {
     this.random = options.random ?? Math.random;
     this.deck = new QuestionDeck(options.questions, this.random);
     this.family = uniqueNames(options.family ?? []);
+    this.reviewer = cleanName(options.reviewer) || null;
     this.onChange = options.onChange ?? (() => {});
     this.log = options.log ?? (() => {});
   }
@@ -165,6 +178,8 @@ export class Game {
       name,
       color: this.freeColor(),
       step: 0,
+      blocks: [],
+      challengesLeft: this.settings.challengesPerGame,
       connected: false,
       away: false,
       lastCategory: null,
@@ -238,9 +253,8 @@ export class Game {
     for (const seatId of [...this.dropTimers.keys()]) this.cancelDrop(seatId);
     shuffle(this.seats, this.random); // a random turn order
     for (const seat of this.seats) {
-      seat.step = 0;
+      this.clearTower(seat);
       seat.away = false;
-      seat.lastCategory = null;
     }
     this.deck.reset();
     this.winnerId = null;
@@ -281,6 +295,36 @@ export class Game {
     return OK;
   }
 
+  /**
+   * Instead of spinning, the player who is up challenges for a block in a taller tower. The question
+   * matches the block's category and difficulty. A right answer moves the block to the top of the
+   * challenger's tower; a wrong one just ends the turn. Either way, the challenge is used up.
+   */
+  challenge(seatId: string, targetId: unknown, blockId: unknown): Outcome {
+    const turn = this.turn;
+    if (this.phase !== 'spin' || !turn) return fail('You can only challenge at the start of your turn.');
+    if (seatId !== turn.playerId) return fail('It is not your turn.');
+    const player = this.seatById(seatId)!;
+    if (player.challengesLeft <= 0) return fail('You have no challenges left in this game.');
+    const target = typeof targetId === 'string' ? this.seatById(targetId) : null;
+    if (!target) return fail('That player is not in the game.');
+    if (!canChallenge(player, target)) return fail('You can only challenge a player whose tower is taller than yours.');
+    const block = target.blocks.find((candidate) => candidate.id === blockId);
+    if (!block) return fail(`That block is no longer in ${target.name}'s tower.`);
+
+    player.challengesLeft -= 1;
+    turn.challenge = { targetId: target.id, block: { ...block }, targetFromStep: null, targetToStep: null };
+    turn.category = block.category;
+    turn.difficulty = block.difficulty;
+    // The player whose block is at stake never reads, unless nobody else can.
+    turn.readerId = this.pickReader([target.id]).id;
+    this.log(
+      `${player.name} challenges ${target.name} for a ${block.difficulty} ${block.category} block; ${this.nameOf(turn.readerId)} reads`,
+    );
+    this.dealQuestion();
+    return OK;
+  }
+
   /** Player's Choice: the player who is up picks the category. */
   pickCategory(seatId: string, category: Category): Outcome {
     const turn = this.turn;
@@ -317,7 +361,7 @@ export class Game {
 
   rule(seatId: string, ruling: Ruling): Outcome {
     const turn = this.turn;
-    if ((this.phase !== 'answer' && this.phase !== 'ruling') || !turn?.question || !turn.difficulty) {
+    if ((this.phase !== 'answer' && this.phase !== 'ruling') || !turn?.question || !turn.difficulty || !turn.category) {
       return fail('There is no question to rule on.');
     }
     if (seatId !== turn.readerId) return fail('Only the reader can rule.');
@@ -333,22 +377,42 @@ export class Game {
     const player = this.seatById(turn.playerId);
     if (!player) return fail('The player who is up is no longer in the game.');
     const from = player.step;
-    const to =
-      ruling === 'correct'
-        ? Math.min(this.settings.trackLength, from + this.settings.stepsFor[turn.difficulty])
-        : from; // a wrong answer stays put
-    player.step = to;
+    if (turn.challenge) {
+      this.settleChallenge(player, turn.challenge, ruling);
+    } else if (ruling === 'correct') {
+      // A right answer adds a block; a harder question makes a bigger one. The tower may grow past the top.
+      const block: Block = {
+        id: randomUUID(),
+        category: turn.category,
+        difficulty: turn.difficulty,
+        size: this.settings.stepsFor[turn.difficulty],
+        wonFrom: null,
+      };
+      player.blocks.push(block);
+      turn.block = block;
+    }
+    this.restack(player);
     player.lastCategory = turn.category;
     turn.result = ruling;
     turn.fromStep = from;
-    turn.toStep = to;
+    turn.toStep = player.step;
     turn.deadline = null;
     this.phase = 'reveal';
-    this.log(
-      ruling === 'correct'
-        ? `${player.name} was right: step ${from} → ${to}`
-        : `${player.name} was not quite right: stays on step ${from}`,
-    );
+    const challenge = turn.challenge;
+    if (challenge) {
+      const target = this.nameOf(challenge.targetId);
+      this.log(
+        ruling === 'correct'
+          ? `${player.name} won the challenge: tower ${from} → ${player.step}, ${target} ${challenge.targetFromStep} → ${challenge.targetToStep}`
+          : `${player.name} lost the challenge: ${target} keeps the block`,
+      );
+    } else {
+      this.log(
+        ruling === 'correct'
+          ? `${player.name} was right: tower ${from} → ${player.step}`
+          : `${player.name} was not quite right: tower stays at ${from}`,
+      );
+    }
     this.schedule(() => {
       this.afterReveal();
       this.onChange();
@@ -367,8 +431,7 @@ export class Game {
     this.winnerId = null;
     this.seats = this.seats.filter((seat) => !seat.away);
     for (const seat of this.seats) {
-      seat.step = 0;
-      seat.lastCategory = null;
+      this.clearTower(seat);
       if (!seat.connected) this.scheduleDrop(seat);
     }
     this.deck.reset();
@@ -386,12 +449,14 @@ export class Game {
   private beginTurn(): void {
     const player = this.seats[this.turnIndex];
     // The reader is always the player who went just before.
-    const reader = this.seats[this.nextPlaying(this.turnIndex, -1)];
+    const reader = this.pickReader([]);
     this.turnCount += 1;
     this.turn = {
       number: this.turnCount,
       playerId: player.id,
       readerId: reader.id,
+      challenge: null,
+      block: null,
       spin: null,
       wedge: null,
       options: [],
@@ -416,7 +481,7 @@ export class Game {
     const allowed = WHEEL.map((_, index) => index).filter((index) => WHEEL[index] !== player.lastCategory);
     const stocked = allowed.filter((index) => {
       const wedge = WHEEL[index];
-      return isCategory(wedge) && this.deck.hasAllDifficulties(wedge);
+      return isCategory(wedge) && this.deck.hasAllDifficulties(wedge, this.isReviewer(player));
     });
     const pool =
       stocked.length > 0 ? allowed.filter((index) => !isCategory(WHEEL[index]) || stocked.includes(index)) : allowed;
@@ -493,7 +558,10 @@ export class Game {
 
   private dealQuestion(): void {
     const turn = this.turn!;
-    const question = this.deck.deal(turn.category!, turn.difficulty!);
+    const player = this.seatById(turn.playerId);
+    // A challenge always asks in the category of the block at stake, also after a skipped question.
+    const category = turn.challenge?.block.category ?? turn.category!;
+    const question = this.deck.deal(category, turn.difficulty!, player !== null && this.isReviewer(player));
     turn.question = question;
     turn.category = question.category; // only changes if the category has run out of questions
     this.startAnswerClock();
@@ -548,12 +616,59 @@ export class Game {
       return;
     }
     if (seat.id === turn.readerId) {
-      turn.readerId = this.seats[this.nextPlaying(this.turnIndex, -1)].id;
+      turn.readerId = this.pickReader(turn.challenge ? [turn.challenge.targetId] : []).id;
       this.log(`${this.nameOf(turn.readerId)} reads instead`);
       // The new reader starts the question from the top, with a fresh clock.
       if (this.phase === 'answer' || this.phase === 'ruling') this.startAnswerClock();
     }
     if (this.phase === 'vote') this.closeVoteIfAllIn();
+  }
+
+  /** A right answer in a challenge moves the block to the top of the challenger's tower. The blocks above it drop down. */
+  private settleChallenge(player: Seat, challenge: ChallengeInfo, ruling: 'correct' | 'wrong'): void {
+    const target = this.seatById(challenge.targetId);
+    if (!target) return;
+    challenge.targetFromStep = target.step;
+    const index = target.blocks.findIndex((block) => block.id === challenge.block.id);
+    if (ruling === 'correct' && index !== -1) {
+      const [block] = target.blocks.splice(index, 1);
+      const won: Block = { ...block, wonFrom: target.id };
+      player.blocks.push(won);
+      this.turn!.block = won;
+      this.restack(target);
+    }
+    challenge.targetToStep = target.step;
+  }
+
+  /** A tower's height is its blocks added up. */
+  private restack(seat: Seat): void {
+    seat.step = seat.blocks.reduce((total, block) => total + block.size, 0);
+  }
+
+  /** A fresh start for a new game: no blocks, every challenge back. */
+  private clearTower(seat: Seat): void {
+    seat.blocks = [];
+    seat.step = 0;
+    seat.challengesLeft = this.settings.challengesPerGame;
+    seat.lastCategory = null;
+  }
+
+  /** The player who reviews the questions only gets the reserved ones, which they have never seen. */
+  private isReviewer(seat: Seat): boolean {
+    return this.reviewer !== null && nameKey(seat.name) === nameKey(this.reviewer);
+  }
+
+  /**
+   * Who reads: the nearest player before the one who is up who is still playing and isn't in `skip`.
+   * If nobody fits (a two-player game where the other player's block is at stake), the nearest player still playing.
+   */
+  private pickReader(skip: string[]): Seat {
+    const count = this.seats.length;
+    for (let distance = 1; distance < count; distance++) {
+      const seat = this.seats[(((this.turnIndex - distance) % count) + count) % count];
+      if (!seat.away && !skip.includes(seat.id)) return seat;
+    }
+    return this.seats[this.nextPlaying(this.turnIndex, -1)];
   }
 
   /** The nearest seat after (or, with step -1, before) `index`, going round, whose player is still playing. */
