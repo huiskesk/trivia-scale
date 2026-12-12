@@ -22,6 +22,7 @@ import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
 import { Wheel } from '../Wheel';
 import { Climb } from './Climb';
+import '../styles/tv.css';
 
 const hostHello = (): HelloMessage => ({ role: 'host' });
 const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1', '[::1]'];

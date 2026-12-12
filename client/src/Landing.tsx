@@ -1,9 +1,10 @@
-import { Brand } from './ui';
+import { Brand, Sky } from './ui';
 
 /** The start page at "/": points to the TV screen and the phone screen. */
 export function Landing() {
   return (
     <main className="landing">
+      <Sky />
       <h1>
         <Brand />
       </h1>

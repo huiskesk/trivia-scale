@@ -20,6 +20,7 @@ import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
 import { Wheel } from '../Wheel';
 import { NamePicker } from './NamePicker';
+import '../styles/phone.css';
 
 const phoneHello = (): HelloMessage => ({ role: 'phone', ...readSeatTokens() });
 
