@@ -1,34 +1,47 @@
-/* ---------- Phone (/play) ---------- */
+/*
+ * The phone screens (/play). The shared look (night sky, glass, gold, glossy buttons and blocks)
+ * is in theme.css. This file lays the phone out and styles the parts only a phone has.
+ */
+
+/* ---------- The page ---------- */
 
 .phone {
+  /* Keeps the sky (which sits behind everything in here) in front of the page's plain background. */
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
   max-width: 560px;
   margin: 0 auto;
-  padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
-  font-size: 20px;
+  /* Room for the notch and the home bar on phones that have them. */
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  font-size: 19px;
   line-height: 1.35;
 }
 
 .phone h1 {
-  font-size: 30px;
-  font-weight: 900;
-  line-height: 1.2;
+  font-size: 31px;
+  line-height: 1.16;
+  text-wrap: balance;
 }
 
 .phone h2 {
-  font-size: 22px;
-  font-weight: 800;
+  font-size: 25px;
+  line-height: 1.2;
+}
+
+.phone p {
+  text-wrap: pretty;
 }
 
 .phone .kicker {
-  font-size: 15px;
+  font-size: 14px;
 }
 
-.phone .trophy {
-  font-size: 72px;
+.phone .glass {
+  border-radius: 22px;
 }
 
 .phone-body {
@@ -37,69 +50,204 @@
   flex-direction: column;
   justify-content: center;
   gap: 16px;
-  padding: 16px 0;
+  min-width: 0;
+  padding: 16px 0 4px;
 }
 
 .center-stack {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   text-align: center;
 }
 
-.me-bar .dot {
-  flex: none;
-  width: 0.7em;
-  height: 0.7em;
-  border-radius: 50%;
-  background: var(--player);
+/* Each new screen fades up into place. */
+.center-stack,
+.choose,
+.reader,
+.spin-pad,
+.challenge {
+  animation: screen-in 0.32s ease-out;
 }
 
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.label {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Buttons ---------- */
+
+.phone .btn {
+  text-shadow: 0 0.06em 0 rgba(4, 2, 20, 0.4);
+}
+
+.phone .btn-primary,
+.phone .btn-good,
+.phone .btn-bad {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.phone .btn-primary:disabled {
+  text-shadow: none;
+}
+
+/* The big buttons use the heading font, like the buttons of an arcade game. */
+.phone .btn-big {
+  min-height: 66px;
+  padding: 0.3em 0.7em;
+  border-radius: 20px;
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+
+.btn-danger {
+  --lip: rgba(76, 5, 25, 0.85);
+  border-color: rgba(251, 113, 133, 0.75);
+  background: linear-gradient(180deg, rgba(251, 113, 133, 0.26) 0%, rgba(251, 113, 133, 0.1) 100%);
+  color: #ffd0d7;
+}
+
+.btn-quiet {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.btn-quiet:active:not(:disabled) {
+  box-shadow: none;
+}
+
+/* ---------- Connecting ---------- */
+
+.splash h1 {
+  font-size: 56px;
+}
+
+.loading-dots {
+  display: flex;
+  gap: 10px;
+}
+
+.loading-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 12px rgba(255, 207, 74, 0.7);
+  animation: dot-bounce 1.1s ease-in-out infinite;
+}
+
+.loading-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.loading-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes dot-bounce {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-8px);
+  }
+}
+
+/* ---------- The strip at the top ---------- */
+
 .me-bar {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 60px;
-  padding: 8px 8px 8px 20px;
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: inset 6px 0 0 var(--player);
+  padding: 7px 7px 7px 11px;
   font-size: 19px;
 }
 
+.me-bar .avatar {
+  font-size: 16px;
+}
+
 .me-name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
+  font-weight: 800;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.me-step {
-  margin-left: auto;
+/* The tower's height over the challenge diamonds. */
+.me-stats {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  padding-right: 2px;
+}
+
+.me-height,
+.target-height {
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1;
   color: var(--muted);
-  font-weight: 700;
   white-space: nowrap;
+}
+
+.me-height b,
+.target-height b {
+  font-size: 23px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.me-stats .pips {
+  font-size: 12.5px;
 }
 
 .menu-button {
   flex: none;
   width: 48px;
-  height: 44px;
-  margin-left: auto;
-  border: none;
-  border-radius: 12px;
-  background: var(--surface-2);
-  font-size: 26px;
+  height: 46px;
+  padding: 0 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--glass-2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  font-size: 28px;
   font-weight: 900;
   line-height: 1;
 }
 
-.me-step + .menu-button {
-  margin-left: 0;
+.menu-button:active {
+  background: rgba(255, 255, 255, 0.24);
 }
 
-/* The menu: a sheet that slides up from the bottom. */
+/* ---------- The menu: a sheet that slides up from the bottom ---------- */
 
 .sheet-backdrop {
   position: fixed;
@@ -108,7 +256,10 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(3, 6, 16, 0.72);
+  background: rgba(5, 4, 26, 0.66);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  animation: fade-in 0.2s ease-out;
 }
 
 .sheet {
@@ -117,76 +268,120 @@
   gap: 12px;
   width: 100%;
   max-width: 560px;
-  padding: 22px 16px max(20px, env(safe-area-inset-bottom));
-  border: 2px solid var(--border);
+  max-height: 100%;
+  padding: 12px 16px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border: 1px solid var(--line);
   border-bottom: none;
-  border-radius: 24px 24px 0 0;
-  background: var(--bg-2);
-  animation: sheet-up 0.22s ease-out;
+  border-radius: 30px 30px 0 0;
+  background: linear-gradient(180deg, #2d1c74 0%, #170e49 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 -20px 60px rgba(3, 1, 18, 0.6);
+  animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The little handle that says "this slid up, and can go back down". */
+.sheet::before {
+  content: '';
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.28);
 }
 
 @keyframes sheet-up {
   from {
-    translate: 0 40%;
+    transform: translateY(40%);
     opacity: 0;
   }
 }
 
-.sheet h2 {
-  text-align: center;
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 2px 0 6px;
+}
+
+.sheet-head .avatar {
+  font-size: 17px;
+}
+
+.sheet-head h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sheet .btn-big {
-  min-height: 64px;
-  font-size: 22px;
+  min-height: 62px;
+  font-size: 23px;
 }
 
 .sheet-note {
-  margin-top: -4px;
+  margin: -4px 8px 4px;
   font-size: 16px;
   color: var(--muted);
   text-align: center;
 }
 
-.btn-danger {
-  border-color: var(--bad);
-  background: transparent;
-  color: var(--bad);
+/* ---------- Name entry ---------- */
+
+.picker-brand,
+.exit-brand {
+  font-size: 44px;
+  line-height: 1.1;
+  text-align: center;
 }
 
-.btn-quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
+.picker h1 {
+  font-size: 34px;
 }
 
-.phone .big-icon {
-  font-size: 64px;
-}
-
-.confirm-start {
+.name-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: 100%;
+  padding: 14px;
 }
 
-.big-check {
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  border-radius: 50%;
-  background: var(--good);
-  color: #052e14;
-  font-size: 46px;
-  font-weight: 900;
+.name-form input {
+  min-width: 0;
+  min-height: 70px;
+  padding: 0 16px;
+  border: 2px solid rgba(255, 207, 74, 0.7);
+  border-radius: 18px;
+  background: rgba(5, 4, 26, 0.6);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.45);
+  caret-color: var(--gold);
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
 }
 
-/* Name picker */
+.name-form input::placeholder {
+  color: var(--muted);
+  font-weight: 600;
+  opacity: 0.75;
+}
 
-.picker h1 {
-  font-size: 32px;
+.name-form input:focus {
+  outline: none;
+  border-color: var(--gold-hi);
+  box-shadow:
+    inset 0 3px 8px rgba(0, 0, 0, 0.45),
+    0 0 0 4px rgba(255, 207, 74, 0.28),
+    0 0 26px rgba(255, 207, 74, 0.3);
 }
 
 .name-grid {
@@ -201,77 +396,401 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 78px;
+  min-width: 0;
+  min-height: 74px;
   padding: 8px;
-  border: 2px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 0 rgba(4, 2, 20, 0.55),
+    0 10px 22px rgba(3, 1, 18, 0.4);
   font-size: 22px;
   font-weight: 800;
+  line-height: 1.15;
   overflow-wrap: anywhere;
+  transition: transform 0.08s ease;
+}
+
+.name-button:active:not(:disabled) {
+  transform: translateY(3px);
 }
 
 .name-button small {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--muted);
 }
 
 .name-button.is-online {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 .name-button.is-offline {
   border-color: var(--gold);
 }
 
-.name-form {
+.name-button.is-offline small {
+  color: var(--gold);
+}
+
+/* ---------- "You're in" ---------- */
+
+.you-are-in {
+  position: relative;
+  margin-top: 4px;
+  animation: pop-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.avatar-hero {
+  font-size: clamp(28px, 5.6vh, 40px);
+}
+
+.check-badge {
+  position: absolute;
+  right: -8px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--night-2);
+  border-radius: 50%;
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 100%);
+  color: #04240f;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+.roster-card {
+  width: 100%;
+  padding: 12px 12px 14px;
+}
+
+.roster {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 14px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass-2);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.roster li.is-me {
+  border-color: rgba(255, 207, 74, 0.75);
+}
+
+.roster li span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roster .avatar {
+  font-size: 12px;
+}
+
+.confirm-start {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  width: 100%;
 }
 
-.name-form input {
+/* ---------- After leaving ---------- */
+
+.phone .big-icon {
+  font-size: 64px;
+}
+
+.phone .trophy {
+  font-size: clamp(56px, 11vh, 84px);
+  line-height: 1.1;
+}
+
+/* ---------- Watching: the news in the middle, everyone's towers underneath ---------- */
+
+.watching {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   min-width: 0;
-  min-height: 70px;
-  padding: 0 18px;
-  border: 3px solid var(--gold);
-  border-radius: 16px;
-  background: var(--bg-2);
-  font-size: 28px;
+}
+
+.watching-main {
+  flex: 1;
+  justify-content: center;
+}
+
+.avatar-big {
+  font-size: 26px;
+}
+
+/* On the phone of the player who will read: a nudge to get ready. */
+.reader-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1.5px solid rgba(255, 207, 74, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 207, 74, 0.14);
+  color: var(--gold-hi);
+  font-size: 17px;
   font-weight: 800;
-  text-align: center;
+  line-height: 1.2;
 }
 
-.name-form input::placeholder {
+.standings {
+  flex: none;
+  width: 100%;
+  padding: 9px 10px 10px;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.phone .standings {
+  border-radius: 18px;
+}
+
+.standings-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 4px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--muted);
-  font-weight: 600;
 }
 
-.name-form input:focus {
-  outline: none;
-  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.35);
+.standings ul {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* Spinning the wheel */
+.standing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 2px 6px 2px 4px;
+  border-radius: 10px;
+}
+
+/* This phone's own row. */
+.standing.is-me {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.standing .avatar {
+  font-size: 10px;
+}
+
+/* The player who is up has a gold ring. */
+.standing.is-up .avatar {
+  box-shadow:
+    inset 0 0.1em 0 rgba(255, 255, 255, 0.55),
+    0 0 0 0.2em var(--gold),
+    0 0 0.9em rgba(255, 207, 74, 0.9);
+}
+
+.standing-name {
+  /* As wide as the longest name (up to a limit), so every tower starts at the same place. */
+  flex: 0 0 min(calc(var(--name-letters, 8) * 0.6em + 0.3em), var(--name-max, 6.3em));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.standing-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "away" or "offline", under the name. */
+.standing-name small {
+  margin-top: 1px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.standing.is-me .standing-name {
+  font-weight: 800;
+}
+
+.standing.is-away .avatar,
+.standing.is-away .standing-name span,
+.standing.is-away .block,
+.standing.is-away .standing-height,
+.standing.is-offline .avatar {
+  opacity: 0.45;
+}
+
+/* A tower on its side: a dark track as long as the climb, with the blocks laid along it. */
+.mini-tower {
+  /* Sets the roundness and shine of the small blocks. */
+  --unit: 13px;
+  position: relative;
+  flex: 1;
+  display: flex;
+  height: 19px;
+  min-width: 0;
+  border-radius: 5px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(100% / var(--cells) - 1px),
+      rgba(255, 255, 255, 0.09) calc(100% / var(--cells) - 1px),
+      rgba(255, 255, 255, 0.09) calc(100% / var(--cells))
+    ),
+    rgba(4, 2, 20, 0.5);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* The gold line a tower must reach to win. */
+.mini-tower::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: calc(var(--goal) / var(--cells) * 100% - 2px);
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--gold);
+  box-shadow: 0 0 6px rgba(255, 207, 74, 0.9);
+}
+
+/* Each block is as wide as its size, so a Hard block is three times as long as an Easy one. */
+.mini-tower .block {
+  width: calc(var(--size) / var(--cells) * 100% - 1.5px);
+  height: auto;
+  margin-right: 1.5px;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.25);
+}
+
+.mini-tower .block-icon {
+  font-size: 10.5px;
+}
+
+/* A one-step block is too narrow for its icon. */
+.mini-tower .block.is-size-1 .block-icon,
+.mini-tower .block.is-won::after {
+  display: none;
+}
+
+.mini-tower .block.is-new {
+  z-index: 1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 2px var(--gold),
+    0 0 10px 2px rgba(255, 207, 74, 0.8);
+  animation: mini-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) 0.2s backwards;
+}
+
+@keyframes mini-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+.standing-height {
+  flex: 0 0 1.4em;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+
+.standing.is-winner .standing-height {
+  color: var(--gold);
+}
+
+/* ---------- Spinning the wheel ---------- */
 
 .spin-pad {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   text-align: center;
 }
 
+/* Kept on one line, so the wheel stays put when the words change as it starts to spin. */
+.spin-pad h1 {
+  font-size: min(31px, 7.7vw);
+  white-space: nowrap;
+}
+
+/* As big as fits: the screen's width, or its height less everything else on this screen. */
 .wheel-phone {
-  width: min(82vw, 42vh, 420px);
-  width: min(82vw, 42dvh, 420px);
-  margin: 10px 0 4px;
+  width: min(82vw, 420px, max(200px, calc(100vh - 384px)));
+  margin: 10px 0 2px;
+}
+
+.spin-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.spin-controls.is-hidden {
+  visibility: hidden;
 }
 
 .spin-hint {
-  min-height: 2.7em;
-  font-size: 17px;
+  display: flex;
+  align-items: center;
+  min-height: 2.5em;
+  font-size: 16px;
+  line-height: 1.25;
   color: var(--muted);
 }
 
@@ -280,43 +799,246 @@
   font-weight: 800;
 }
 
-/* Picking a category: Player's Choice, or a vote on Family's Choice */
-
-.category-buttons {
+.spin-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
+  width: 100%;
 }
 
-.category-button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.spin-actions .btn {
   min-width: 0;
   min-height: 64px;
-  padding: 8px 10px;
-  border: 2px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface-2);
-  font-size: clamp(15px, 4.3vw, 18px);
-  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 18px;
+  font-size: 17px;
   line-height: 1.15;
+}
+
+/* With challenges switched off, the spin button is alone and takes the whole row. */
+.spin-actions > .btn:only-child {
+  grid-column: 1 / -1;
+}
+
+/* The challenge button: hot pink, so it stands apart from the gold and glass buttons. */
+.challenge-button {
+  --lip: #6d0a3c;
+  flex-direction: column;
+  gap: 7px;
+  border-color: #ffc1d8;
+  background: linear-gradient(180deg, #ff86b3 0%, #e11d74 52%, #b0125f 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.5),
+    0 0.2em 0 var(--lip),
+    0 0.6em 1.6em rgba(225, 29, 116, 0.4);
+  color: #fff;
+}
+
+.phone .challenge-button {
+  text-shadow: 0 1px 2px rgba(80, 0, 40, 0.6);
+}
+
+.challenge-button .pips {
+  font-size: 13px;
+}
+
+.challenge-button .pip:not(.is-lit) {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.challenge-button:disabled {
+  --lip: rgba(4, 2, 20, 0.55);
+  border-color: rgba(255, 255, 255, 0.26);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0.2em 0 var(--lip);
+}
+
+.challenge-reason {
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.spin-reader {
+  font-size: 17px;
+}
+
+/* ---------- Challenge: picking a block from a taller tower ---------- */
+
+.challenge {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.challenge-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.back-button {
+  justify-self: start;
+  min-height: 48px;
+  padding: 0 16px 0 12px;
+  border-radius: 16px;
+  font-size: 17px;
+}
+
+.back-button span {
+  margin-top: -0.12em;
+  font-size: 1.4em;
+  line-height: 0.8;
+}
+
+.challenge-head h2 {
+  white-space: nowrap;
+}
+
+.challenge-head .pips {
+  justify-self: end;
+  font-size: 15px;
+}
+
+.challenge-how {
+  font-size: 17px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.challenge-gone,
+.challenge-empty {
+  padding: 10px 14px;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.challenge-gone {
+  border: 1.5px solid var(--gold);
+  border-radius: 16px;
+  background: rgba(255, 207, 74, 0.14);
+  color: var(--gold-hi);
+}
+
+.target {
+  padding: 12px;
+}
+
+.target-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 2px 10px;
+}
+
+.target-head .avatar {
+  font-size: 15px;
+}
+
+.target-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 21px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target-tower {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* The ground the tower stands on. */
+.target-tower::after {
+  content: '';
+  height: 5px;
+  margin: 1px -2px 0;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.12));
+}
+
+/* A block that can be tapped: a harder block is taller, and none is shorter than a fingertip. */
+.challenge-block {
+  --unit: 54px;
+  width: 100%;
+  height: calc(34px + 18px * var(--size));
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 12px 0 14px;
+  border: none;
+  font-size: 19px;
   text-align: left;
+  transition: transform 0.08s ease;
 }
 
-.category-button .category-icon {
-  margin: 0;
-  font-size: 1.35em;
+.challenge-block:active {
+  transform: scale(0.97);
 }
 
-.category-button.is-picked {
-  border-color: var(--gold);
-  background: #3a2905;
-  box-shadow: 0 0 0 2px var(--gold);
-  opacity: 1;
+/* The icons share one width, so the names line up down the tower. */
+.challenge-block .block-icon {
+  flex: none;
+  width: 36px;
+  font-size: calc(21px + 4px * var(--size));
+  text-align: center;
 }
 
-.vote-line {
+.challenge-block .block-label {
+  flex: 1;
+}
+
+.block-worth {
+  position: relative;
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(4, 2, 20, 0.42);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* The words "⚔️ Challenge" wherever a challenge is on. */
+.challenge-title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  color: #ff9cc2;
+  text-shadow:
+    0 0.06em 0 rgba(4, 2, 20, 0.55),
+    0 0 0.9em rgba(225, 29, 116, 0.7);
+}
+
+.challenge-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.phone .challenge-terms {
+  border-radius: 18px;
+}
+
+.challenge-terms b.is-right {
+  color: var(--good);
+}
+
+.challenge-terms b.is-wrong {
+  color: var(--bad);
+}
+
+.challenge-cost {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -325,45 +1047,305 @@
   color: var(--muted);
 }
 
-/* Picking a difficulty */
+.challenge-cost .pips {
+  font-size: 13px;
+}
+
+/* On the reader's card: what this question is for. */
+.challenge-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1.5px solid rgba(255, 134, 179, 0.7);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(225, 29, 116, 0.36) 0%, rgba(225, 29, 116, 0.16) 100%);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.challenge-banner > span:first-child {
+  font-size: 22px;
+}
+
+/* ---------- A block drawn big: the one a question is played for ---------- */
+
+.stake {
+  --unit: clamp(30px, 5vh, 42px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: min(100%, 270px);
+}
+
+.stake .block {
+  width: 100%;
+  padding: 0 12px;
+}
+
+.stake .block-label {
+  font-size: calc(15px + 3px * var(--size));
+}
+
+/* The crossed-swords mark is for towers; here the words around the block say it. */
+.stake .block.is-won::after {
+  display: none;
+}
+
+.stake-note {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+/* ---------- Picking a category: Player's Choice, or a vote on Family's Choice ---------- */
 
 .choose {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
+.category-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Each category's button is in its own color, like its wedge on the wheel. */
+.category-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 17px;
+  background: linear-gradient(180deg, var(--cat) 0%, var(--cat-lo) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -6px 10px rgba(0, 0, 0, 0.2),
+    0 4px 0 rgba(4, 2, 20, 0.55),
+    0 9px 18px rgba(3, 1, 18, 0.4);
+  color: #fff;
+  font-size: clamp(15px, 4.2vw, 18px);
+  font-weight: 800;
+  line-height: 1.12;
+  text-align: left;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  transition:
+    transform 0.08s ease,
+    filter 0.15s ease;
+}
+
+/* With an odd number of categories, the last one takes the whole row. */
+.category-button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+.category-button:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+.category-button .category-icon {
+  margin: 0;
+  font-size: 1.45em;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+}
+
+/* Once one is picked it glows gold, and the rest step back. */
+.category-buttons.has-pick .category-button:not(.is-picked) {
+  filter: saturate(0.6) brightness(0.78);
+}
+
+.category-button.is-picked {
+  opacity: 1;
+  border-color: var(--gold-hi);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.5),
+    0 0 0 3px var(--gold),
+    0 0 22px rgba(255, 207, 74, 0.65);
+}
+
+.category-button.is-picked::after {
+  content: '✓';
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold));
+  color: var(--gold-ink);
+  font-size: 15px;
+  font-weight: 900;
+  text-shadow: none;
+}
+
+.vote-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--muted);
+  text-align: left;
+}
+
+/* Who has voted so far, on the phones that are waiting for the vote. */
+.vote-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.voters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.voter {
+  position: relative;
+  font-size: 15px;
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+
+.voter.has-voted {
+  opacity: 1;
+}
+
+.voter.has-voted::after {
+  content: '✓';
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 2px solid var(--night-2);
+  border-radius: 50%;
+  background: var(--good);
+  color: #04240f;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+/* ---------- Picking a difficulty ---------- */
+
+/* The category of this turn, as a glossy tag in its color. */
 .category-pill {
   align-self: center;
-  padding: 8px 22px;
-  border: 3px solid var(--gold);
-  border-radius: 18px;
-  color: var(--gold);
-  font-size: 30px;
-  font-weight: 900;
-  text-align: center;
-}
-
-.diff {
-  flex-direction: column;
-  gap: 0;
-  box-shadow: inset 12px 0 0 var(--d);
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 7px 22px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--cat-hi) 0%, var(--cat) 46%, var(--cat-lo) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
+    0 4px 0 rgba(4, 2, 20, 0.5),
+    0 10px 24px rgba(3, 1, 18, 0.45);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 28px;
   line-height: 1.15;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
 }
 
-.diff small {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--muted);
+/* The three difficulties, drawn as the blocks they win: one, two and three steps tall. */
+.difficulty-blocks {
+  /* Never under 52px, so even the Easy block is a comfortable tap. */
+  --unit: clamp(52px, 8vh, 62px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.diff.is-chosen {
+.difficulty-block {
+  width: 100%;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px 0 18px;
+  border: none;
+  text-align: left;
+  transition: transform 0.08s ease;
+}
+
+.difficulty-block:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.size-pips {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.size-pips i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3.5px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.difficulty-name {
+  position: relative;
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: calc(20px + 3px * var(--size));
+  line-height: 1.05;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+}
+
+.difficulty-name small {
+  font-family: var(--font-body);
+  font-size: 0.62em;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.difficulty-landing {
+  position: relative;
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(4, 2, 20, 0.42);
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.difficulty-block.is-chosen {
   opacity: 1;
-  border-color: var(--d);
-  box-shadow: inset 12px 0 0 var(--d), 0 0 0 3px var(--d);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 3px var(--gold),
+    0 0 26px rgba(255, 207, 74, 0.7);
 }
 
-/* The reader's card */
+/* ---------- The reader's card ---------- */
 
 .reader {
   display: flex;
@@ -371,75 +1353,86 @@
   gap: 12px;
 }
 
+.reader-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 68px;
+}
+
 .reader-meta {
-  font-size: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+/* Easy, Medium or Hard, in its own color. */
+.difficulty-tag {
+  padding: 1px 10px;
+  border: 1.5px solid var(--d);
+  border-radius: 999px;
+  color: var(--d);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.reader-clock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.1;
   color: var(--muted);
 }
 
 .reader-question {
+  padding: 14px 16px 16px;
   font-size: 26px;
-  font-weight: 700;
-  line-height: 1.35;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .reader-answer {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 16px;
+  padding: 12px 16px 14px;
   border: 2px solid var(--gold);
-  border-radius: 16px;
-  background: var(--surface);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 207, 74, 0.17) 0%, rgba(255, 207, 74, 0.05) 100%);
+  box-shadow: 0 0 26px rgba(255, 207, 74, 0.14);
   font-size: 18px;
 }
 
 .reader-answer > strong {
-  font-size: 28px;
-  line-height: 1.2;
+  margin-top: -4px;
+  font-family: var(--font-display);
+  font-size: 29px;
+  font-weight: 400;
+  line-height: 1.15;
   color: var(--gold);
+  text-shadow: 0 0.06em 0 rgba(4, 2, 20, 0.55);
 }
 
-.label {
-  display: block;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.reader-clock {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
+.phone .reader-time-up,
 .reader-clock.is-up {
   color: var(--bad);
 }
 
-.clock-mini {
-  width: 48px;
-  height: 48px;
-}
-
-.clock-mini .clock-number {
-  font-size: 18px;
-  color: var(--text);
-}
-
-.clock-phone {
-  width: 150px;
-  height: 150px;
-}
-
-.clock-phone .clock-number {
-  font-size: 56px;
+/* The clock at zero: a full red ring. */
+.clock-stopped {
+  box-shadow:
+    inset 0 0 0 4px var(--bad),
+    0 0 12px rgba(251, 113, 133, 0.6);
 }
 
 .ruling-buttons {
@@ -448,58 +1441,181 @@
   gap: 12px;
 }
 
-.ruling-buttons .btn-big {
-  min-height: 88px;
-  padding: 0.5em;
-}
-
-.btn-good {
-  border-color: var(--good);
-  background: var(--good);
-  color: #052e14;
-}
-
-.btn-bad {
-  border-color: var(--bad);
-  background: var(--bad);
-  color: #3b0909;
+.phone .ruling-buttons .btn-big {
+  min-height: 82px;
+  padding: 0.3em;
+  font-size: 26px;
 }
 
 .btn-skip {
   width: 100%;
-  min-height: 54px;
-  margin-top: 6px;
-  background: transparent;
-  font-size: 18px;
-  font-weight: 700;
+  min-height: 52px;
+  margin-top: 2px;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: none;
   color: var(--muted);
+  font-size: 17px;
+  font-weight: 700;
 }
 
-/* Reveal */
+.btn-skip:active:not(:disabled) {
+  box-shadow: none;
+}
+
+/* ---------- Clocks ---------- */
+
+.clock-mini {
+  width: 52px;
+  height: 52px;
+}
+
+.clock-mini .clock-number {
+  font-size: 21px;
+}
+
+.clock-phone {
+  width: clamp(120px, 22vh, 164px);
+  height: clamp(120px, 22vh, 164px);
+}
+
+.clock-phone .clock-number {
+  font-size: clamp(46px, 8.6vh, 64px);
+}
+
+/* ---------- Reveal ---------- */
 
 .reveal .verdict {
-  font-size: 44px;
+  font-size: 50px;
+  line-height: 1;
+  animation: pop-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.reveal.is-correct .verdict {
+  text-shadow:
+    0 0.055em 0 rgba(4, 2, 20, 0.55),
+    0 0 0.9em rgba(74, 222, 128, 0.6);
+}
+
+.reveal.is-wrong .verdict {
+  text-shadow:
+    0 0.055em 0 rgba(4, 2, 20, 0.55),
+    0 0 0.9em rgba(251, 113, 133, 0.5);
 }
 
 .reveal-answer {
-  font-size: 24px;
+  width: 100%;
+  padding: 10px 16px 12px;
 }
 
-/* Messages */
+.reveal-answer strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--gold);
+  text-shadow: 0 0.06em 0 rgba(4, 2, 20, 0.55);
+}
+
+.reveal .stake {
+  --unit: clamp(26px, 4.2vh, 38px);
+  width: min(100%, 240px);
+}
+
+/* A block just won drops into place. */
+.stake.is-gained .block {
+  animation: block-drop 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) 0.15s backwards;
+}
+
+/* A block a challenge failed to take is shown a little faded. */
+.stake.is-missed .block {
+  filter: saturate(0.55) brightness(0.8);
+}
+
+@keyframes block-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-46px) scale(0.9);
+  }
+}
+
+.reveal-news {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+/* The tower's height before and after. */
+.reveal-news b {
+  font-family: var(--font-display);
+  font-size: 1.14em;
+  font-weight: 400;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.reveal-top {
+  font-family: var(--font-display);
+  font-size: 25px;
+  color: var(--gold);
+  text-shadow:
+    0 0.06em 0 rgba(4, 2, 20, 0.55),
+    0 0 0.9em rgba(255, 207, 74, 0.6);
+}
+
+/* Confetti covers the whole screen, wherever the screen that throws it sits. */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+/* ---------- Game over ---------- */
+
+.finished .trophy {
+  filter: drop-shadow(0 0 22px rgba(255, 207, 74, 0.65));
+  animation: trophy-bob 2.6s ease-in-out infinite;
+}
+
+@keyframes trophy-bob {
+  50% {
+    transform: translateY(-8px) rotate(-4deg);
+  }
+}
+
+/* ---------- Messages ---------- */
 
 .toast {
   position: fixed;
   top: max(12px, env(safe-area-inset-top));
   right: 12px;
   left: 12px;
-  z-index: 10;
+  z-index: 30;
+  max-width: 536px;
+  margin: 0 auto;
   padding: 14px 16px;
-  border: 2px solid var(--gold);
-  border-radius: 14px;
-  background: #3a2905;
+  border: 1.5px solid var(--gold);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #4d3909 0%, #2e2106 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 184, 0.35),
+    0 14px 36px rgba(3, 1, 18, 0.65);
   font-size: 18px;
   font-weight: 700;
+  line-height: 1.3;
   text-align: left;
+  animation: toast-in 0.26s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
 }
 
 .offline-banner {
@@ -507,15 +1623,290 @@
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 10;
-  padding: 12px;
-  background: #7f1d1d;
+  z-index: 30;
+  padding: 12px 12px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #be123c 0%, #86112f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 -10px 30px rgba(3, 1, 18, 0.55);
   color: #fff;
   font-size: 18px;
   font-weight: 800;
   text-align: center;
 }
 
-.tv .offline-banner {
-  font-size: calc(var(--u) * 1.6);
+/* ---------- Sizes that follow the screen's height ---------- */
+
+/*
+ * Phone browsers hide and show their toolbars, which changes how tall the page is. Where the
+ * browser can report the height that is really visible (dvh), sizes follow that instead.
+ */
+@supports (height: 100dvh) {
+  .wheel-phone {
+    width: min(82vw, 420px, max(200px, calc(100dvh - 384px)));
+  }
+
+  .avatar-hero {
+    font-size: clamp(28px, 5.6dvh, 40px);
+  }
+
+  .phone .trophy {
+    font-size: clamp(56px, 11dvh, 84px);
+  }
+
+  .stake {
+    --unit: clamp(30px, 5dvh, 42px);
+  }
+
+  .reveal .stake {
+    --unit: clamp(26px, 4.2dvh, 38px);
+  }
+
+  .difficulty-blocks {
+    --unit: clamp(52px, 8dvh, 62px);
+  }
+
+  .clock-phone {
+    width: clamp(120px, 22dvh, 164px);
+    height: clamp(120px, 22dvh, 164px);
+  }
+
+  .clock-phone .clock-number {
+    font-size: clamp(46px, 8.6dvh, 64px);
+  }
+}
+
+/* ---------- Wide screens ---------- */
+
+/* A big phone or a tablet has room for whole names in the list of towers. */
+@media (min-width: 480px) {
+  .standings {
+    --name-max: 9.9em;
+  }
+}
+
+/* ---------- Narrow phones ---------- */
+
+/* A little less padding, so the longest category name still fits beside "Medium · +2". */
+@media (max-width: 380px) {
+  .challenge-block {
+    gap: 8px;
+    padding: 0 10px 0 12px;
+    font-size: 18px;
+  }
+
+  .block-worth {
+    padding: 3px 8px;
+    font-size: 13px;
+  }
+}
+
+/* The narrowest phones: smaller letters, so the longest category names are not cut short. */
+@media (max-width: 340px) {
+  .category-button {
+    gap: 5px;
+    padding: 6px 7px;
+    font-size: 14px;
+  }
+
+  .category-button .category-icon {
+    font-size: 1.3em;
+  }
+
+  .target {
+    padding: 10px 8px;
+  }
+
+  .challenge-block {
+    gap: 6px;
+    padding: 0 8px 0 9px;
+    font-size: 15.5px;
+  }
+
+  .challenge-block .block-icon {
+    width: 28px;
+    font-size: calc(16px + 2px * var(--size));
+  }
+
+  .block-worth {
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+}
+
+/* ---------- Screens of middling height ---------- */
+
+/*
+ * Most phones with the browser's bars showing. The reader's card is drawn a little tighter, so
+ * the two ruling buttons stay on the screen in a challenge too, when its banner takes some room.
+ */
+@media (max-height: 700px) {
+  .reader {
+    gap: 9px;
+  }
+
+  .reader-head {
+    min-height: 58px;
+  }
+
+  .challenge-banner {
+    padding: 7px 12px;
+    font-size: 16px;
+  }
+
+  .reader-question {
+    padding: 12px 15px 13px;
+    font-size: 24px;
+    line-height: 1.27;
+  }
+
+  .reader-answer {
+    gap: 6px;
+    padding: 10px 15px 12px;
+  }
+
+  .reader-answer > strong {
+    font-size: 27px;
+  }
+
+  .phone .ruling-buttons .btn-big {
+    min-height: 68px;
+    font-size: 24px;
+  }
+
+  .btn-skip {
+    min-height: 46px;
+  }
+}
+
+/* ---------- Short screens ---------- */
+
+/*
+ * A small phone with the browser's bars showing has little height to spare. Everything is drawn
+ * a touch tighter there, so the buttons that matter stay on the screen without scrolling.
+ */
+@media (max-height: 600px) {
+  .phone h1 {
+    font-size: 27px;
+  }
+
+  .phone-body {
+    gap: 10px;
+    padding-top: 10px;
+  }
+
+  .center-stack,
+  .watching,
+  .choose,
+  .reader,
+  .challenge {
+    gap: 10px;
+  }
+
+  .me-bar {
+    min-height: 54px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .menu-button {
+    height: 44px;
+  }
+
+  .phone .btn-big {
+    min-height: 58px;
+    font-size: 23px;
+  }
+
+  .category-buttons {
+    gap: 8px;
+  }
+
+  .category-button {
+    min-height: 54px;
+  }
+
+  /* The blocks still grow with the difficulty, only less steeply than one, two and three steps. */
+  .difficulty-blocks {
+    gap: 8px;
+  }
+
+  .difficulty-block {
+    height: calc(20px + 30px * var(--size));
+  }
+
+  .reveal .verdict {
+    font-size: 42px;
+  }
+
+  .avatar-big {
+    font-size: 20px;
+  }
+
+  .wheel-phone {
+    width: min(82vw, 420px, max(170px, calc(100vh - 360px)));
+    width: min(82vw, 420px, max(170px, calc(100dvh - 360px)));
+  }
+
+  /*
+   * The reader's card: smaller letters and buttons, so a question of the usual length, its answer
+   * and the two ruling buttons are on the screen together.
+   */
+  .reader {
+    gap: 8px;
+  }
+
+  .reader-head {
+    min-height: 54px;
+  }
+
+  .reader-meta {
+    margin-top: 2px;
+    font-size: 18px;
+  }
+
+  .challenge-banner {
+    padding: 6px 12px;
+    font-size: 15px;
+  }
+
+  .reader-question {
+    padding: 10px 14px 12px;
+    font-size: 22px;
+    line-height: 1.25;
+  }
+
+  .reader-answer {
+    gap: 5px;
+    padding: 8px 14px 10px;
+    font-size: 16px;
+  }
+
+  .reader-answer > strong {
+    margin-top: -3px;
+    font-size: 25px;
+  }
+
+  .phone .ruling-buttons .btn-big {
+    min-height: 60px;
+    font-size: 23px;
+  }
+
+  .btn-skip {
+    min-height: 44px;
+    margin-top: 0;
+    font-size: 16px;
+  }
+}
+
+/* ---------- Less motion ---------- */
+
+/* People who ask their device for less motion get screens that simply appear. */
+@media (prefers-reduced-motion: reduce) {
+  .phone *,
+  .phone *::before,
+  .phone *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
