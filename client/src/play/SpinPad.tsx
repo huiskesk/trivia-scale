@@ -35,11 +35,20 @@ export function SpinPad({ view, clockOffset }: { view: PhoneView; clockOffset: n
   };
 
   // A challenge takes one of the player's challenges, and a taller tower to take a block from.
-  // With challenges switched off (0 in the settings), the button is left out.
-  const challengesOn = view.rules.challengesPerGame > 0;
+  // With challenges switched off (0 in the settings), the button and its note are left out. Once
+  // a player has used theirs up, the button goes and the note says so.
+  const perGame = view.rules.challengesPerGame;
+  const challengesOn = perGame > 0;
   const challengesLeft = me?.challengesLeft ?? 0;
+  const usedUp = challengesLeft <= 0;
   const hasTarget = me !== undefined && view.players.some((player) => canChallenge(me, player));
-  const whyNoChallenge = challengesLeft <= 0 ? 'No challenges left.' : !hasTarget ? 'No taller tower to challenge yet.' : null;
+  const challengeNote = usedUp
+    ? perGame === 1
+      ? 'You have used your challenge for this game.'
+      : 'You have no challenges left in this game.'
+    : hasTarget
+      ? 'Or challenge for a block from a taller tower.'
+      : 'No taller tower to challenge yet.';
 
   if (challenging && !spinning) return <ChallengePicker view={view} onBack={() => setChallenging(false)} />;
 
@@ -63,10 +72,10 @@ export function SpinPad({ view, clockOffset }: { view: PhoneView; clockOffset: n
           <button className="btn spin-button" disabled={flicked} onClick={() => spin(0.45 + Math.random() * 0.4)}>
             Just spin it for me
           </button>
-          {challengesOn && (
+          {challengesOn && !usedUp && (
             <button
               className="btn challenge-button"
-              disabled={flicked || whyNoChallenge !== null}
+              disabled={flicked || !hasTarget}
               onClick={() => {
                 keepScreenAwake();
                 setChallenging(true);
@@ -75,11 +84,11 @@ export function SpinPad({ view, clockOffset }: { view: PhoneView; clockOffset: n
               <span>
                 <span aria-hidden="true">⚔️</span> Challenge
               </span>
-              <Pips left={challengesLeft} total={view.rules.challengesPerGame} />
+              <Pips left={challengesLeft} total={perGame} />
             </button>
           )}
         </div>
-        {challengesOn && <p className="challenge-reason">{whyNoChallenge ?? 'Or challenge for a block from a taller tower.'}</p>}
+        {challengesOn && <p className="challenge-reason">{challengeNote}</p>}
       </div>
       <p className="muted spin-reader">
         <Name player={reader} /> reads this turn.

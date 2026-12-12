@@ -144,9 +144,11 @@ function ConfirmChallenge(props: {
       <p className="challenge-cost">
         <Pips left={me.challengesLeft} total={view.rules.challengesPerGame} />
         <span>
-          {me.challengesLeft === 1
-            ? 'This uses your last challenge.'
-            : `This uses 1 of your ${me.challengesLeft} challenges.`}
+          {view.rules.challengesPerGame === 1
+            ? 'This uses your one challenge for this game.'
+            : me.challengesLeft === 1
+              ? 'This uses your last challenge.'
+              : `This uses 1 of your ${me.challengesLeft} challenges.`}
         </span>
       </p>
       <button className="btn btn-primary btn-big" disabled={sent} onClick={props.onConfirm}>

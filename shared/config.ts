@@ -51,8 +51,9 @@ export interface Settings {
   /** The size of the block a correct answer adds to the tower, in steps, at each difficulty. */
   stepsFor: Record<Difficulty, number>;
   /**
-   * Challenges each player has in a game. Instead of spinning, a player can try to win a block
-   * from a taller tower by answering a question in that block's category and difficulty.
+   * Challenges each player has in a game (0 switches them off). Instead of spinning, a player can
+   * try to win a block from a taller tower by answering a question in that block's category and
+   * difficulty.
    */
   challengesPerGame: number;
   /** Seconds the wheel spins after a gentle flick. The hardest flick spins 60% longer. */
@@ -74,12 +75,13 @@ export interface Settings {
 /**
  * Starting values from "Numbers to tune" in the design doc. The track was doubled
  * from 8 to 16 steps after the first play test, when Hard answers ended a game in 3 turns.
- * Change them here after play-testing.
+ * Each player gets one challenge a game: a won Hard block is a swing of 6 steps, and three of
+ * those per player was too much. Change them here after play-testing.
  */
 export const DEFAULT_SETTINGS: Settings = {
   trackLength: 16,
   stepsFor: { easy: 1, medium: 2, hard: 3 },
-  challengesPerGame: 3,
+  challengesPerGame: 1,
   spinSeconds: 4,
   landedSeconds: 2,
   voteSeconds: 15,

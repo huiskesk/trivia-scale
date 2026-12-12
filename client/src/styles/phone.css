@@ -815,7 +815,7 @@
   line-height: 1.15;
 }
 
-/* With challenges switched off, the spin button is alone and takes the whole row. */
+/* With no challenge to offer (switched off, or used up), the spin button is alone and takes the whole row. */
 .spin-actions > .btn:only-child {
   grid-column: 1 / -1;
 }

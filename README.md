@@ -23,7 +23,7 @@ The first tower to reach the gold line, 16 steps up, wins. The last block may st
 
 ### Challenges
 
-Each player has 3 challenges in a game. A challenge takes the place of a spin:
+Each player has one challenge in a game. It takes the place of a spin:
 
 1. On your turn, tap **Challenge** under the wheel on your phone.
 2. Pick one block from any tower that is taller than yours, then tap **Challenge!**
@@ -31,7 +31,7 @@ Each player has 3 challenges in a game. A challenge takes the place of a spin:
    - **Right:** the block moves to the top of your tower. The other tower drops by the same amount.
    - **Wrong:** nothing moves, and your turn ends. The block can be challenged again later.
 
-Either way, the challenge is used up. The player whose block is at stake never reads the question, unless there are only two players.
+Either way, your challenge is used up, and the **Challenge** button goes away for the rest of the game. The player whose block is at stake never reads the question, unless there are only two players.
 
 ### The phone menu
 
@@ -79,13 +79,13 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-60 tests check the rules:
+62 tests check the rules:
 
 - Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
 - Player's Choice and Family's Choice. Votes stay secret until the vote closes.
 - Towers: each right answer adds a block in the category asked, bigger for harder questions.
-- Challenges: who can be challenged, what a right and a wrong answer do, and who reads.
+- Challenges: one each, who can be challenged, what a right and a wrong answer do, and who reads.
 - The reviewer is only asked the held-back questions, and nobody else ever gets them.
 - Leaving and rejoining mid-game.
 - No question is asked twice, and the 300 questions are in the right format.
@@ -110,7 +110,7 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 - [ ] If nobody taps anything for 30 seconds, the TV says "Time's up!" and waits for the reader.
 - [ ] Lock a phone or close its tab mid-game. The TV marks the player offline. Unlock the phone, or rescan the small **Rejoin** code on the TV and tap your name, and the player is back in their seat.
 - [ ] **Challenge:** once another tower is taller than yours, the **Challenge** button under your wheel lights up. Tap it, pick a block and tap **Challenge!** The TV shows who challenges whom, and for which block.
-- [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, one of your three challenge marks is used up.
+- [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, your challenge mark (the gold diamond) goes dark, and on your next turn the **Challenge** button is gone.
 - [ ] On a phone, tap **⋯**, then **Leave the game**. The TV marks the player away and skips their turns. **Rejoin the game** brings them back with the same tower.
 - [ ] **⋯** → **End the game for everyone** sends everyone back to the lobby.
 - [ ] Play until a tower reaches the gold line at step 16. The TV shows the winner. **Play again** on a phone, or **New game** on the TV, goes back to the lobby with everyone still joined.
@@ -123,7 +123,7 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 | Who reviews the questions | `reviewer` in `data/family.json` |
 | The questions | `data/questions.json` (the Question format from the design doc, plus `reserved`) |
 | How tall a tower must be to win, block sizes, timers (spin, vote, answer), player limits | `shared/config.ts` |
-| How many challenges each player gets | `challengesPerGame` in `shared/config.ts` (0 turns challenges off) |
+| How many challenges each player gets (1 now) | `challengesPerGame` in `shared/config.ts` (0 turns challenges off) |
 | The wheel's wedges and their order | `WHEEL` in `shared/config.ts` |
 | The colors and icons of the categories (wedges and blocks) | `client/src/ui.tsx` |
 | The colors, fonts and background of every screen | `client/src/styles/theme.css` |

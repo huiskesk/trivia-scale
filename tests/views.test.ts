@@ -64,8 +64,8 @@ describe('what each screen can see', () => {
     const [block] = giveTower(game, defender.id, [['Sports', 'hard']]);
 
     const before = hostView(game, null);
-    expect(before.players.find((player) => player.id === defender.id)).toMatchObject({ step: 3, blocks: [block], challengesLeft: 3 });
-    expect(before.rules.challengesPerGame).toBe(3);
+    expect(before.players.find((player) => player.id === defender.id)).toMatchObject({ step: 3, blocks: [block], challengesLeft: 1 });
+    expect(before.rules.challengesPerGame).toBe(1);
     expect(before.turn).toMatchObject({ challenge: null, block: null });
 
     game.challenge(playerId, defender.id, block.id);
@@ -83,7 +83,7 @@ describe('what each screen can see', () => {
     const after = hostView(game, null);
     expect(after.turn).toMatchObject({ block: { ...block, wonFrom: defender.id }, answer: question.answer });
     expect(after.turn!.challenge).toMatchObject({ targetFromStep: 3, targetToStep: 0 });
-    expect(after.players.find((player) => player.id === playerId)).toMatchObject({ step: 3, challengesLeft: 2 });
+    expect(after.players.find((player) => player.id === playerId)).toMatchObject({ step: 3, challengesLeft: 0 });
   });
 
   it('shows the name picker to a phone without a seat', () => {

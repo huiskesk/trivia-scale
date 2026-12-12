@@ -203,8 +203,8 @@ describe('the game server', () => {
     const player = (id: string) => host.view!.players.find((candidate) => candidate.id === id)!;
     await waitFor(() => player(challengerId).blocks.length === 1, 'the block to move');
     expect(player(challengerId).blocks[0]).toEqual({ ...prize, wonFrom: firstId });
-    expect(player(challengerId)).toMatchObject({ step: 3, challengesLeft: 2 });
-    expect(player(firstId)).toMatchObject({ step: 0, blocks: [], challengesLeft: 3 });
+    expect(player(challengerId)).toMatchObject({ step: 3, challengesLeft: 0 });
+    expect(player(firstId)).toMatchObject({ step: 0, blocks: [], challengesLeft: 1 });
     expect(phones.some((phone) => phone.sawSomeoneElsesCard)).toBe(false);
   });
 

@@ -451,7 +451,7 @@ describe('the end of a game', () => {
     expect(game.turn).toBeNull();
     expect(game.seats).toHaveLength(3);
     expect(game.seats.every((seat) => seat.step === 0 && seat.blocks.length === 0)).toBe(true);
-    expect(game.seats.every((seat) => seat.challengesLeft === 3)).toBe(true);
+    expect(game.seats.every((seat) => seat.challengesLeft === 1)).toBe(true);
     vi.advanceTimersByTime(60_000); // no timer left running from the old game
     expect(game.phase).toBe('lobby');
     expect(game.start().ok).toBe(true);
@@ -491,9 +491,9 @@ describe('challenges', () => {
     return { game, up, reader, third };
   }
 
-  it('gives every player 3 challenges a game', () => {
+  it('gives every player one challenge a game', () => {
     const { game } = threePlayers();
-    expect(game.seats.every((seat) => seat.challengesLeft === 3)).toBe(true);
+    expect(game.seats.every((seat) => seat.challengesLeft === 1)).toBe(true);
   });
 
   it("wins the block with a right answer: it moves to the top of the challenger's tower and the blocks above it drop", () => {
@@ -512,7 +512,7 @@ describe('challenges', () => {
     expect(turn.question).toMatchObject({ category: 'Sports', difficulty: 'hard' });
     // The player whose block is at stake doesn't read: the next player back does.
     expect(turn.readerId).toBe(third.id);
-    expect(up.challengesLeft).toBe(2);
+    expect(up.challengesLeft).toBe(0);
 
     expect(game.rule(third.id, 'correct').ok).toBe(true);
     expect(up.blocks[1]).toEqual({ ...sports, wonFrom: reader.id });
@@ -532,7 +532,7 @@ describe('challenges', () => {
     game.rule(third.id, 'wrong');
     expect(up.blocks).toHaveLength(0);
     expect(reader.blocks).toEqual([sports]);
-    expect(up.challengesLeft).toBe(2);
+    expect(up.challengesLeft).toBe(0);
     vi.advanceTimersByTime(7_000);
     expect(game.phase).toBe('spin');
     expect(game.turn!.playerId).not.toBe(up.id);
@@ -551,10 +551,38 @@ describe('challenges', () => {
     expect(game.challenge(up.id, 'nobody', sports.id).ok).toBe(false);
     up.challengesLeft = 0;
     expect(game.challenge(up.id, reader.id, sports.id).ok).toBe(false); // none left
-    up.challengesLeft = 3;
+    up.challengesLeft = 1;
     spinWheel(game);
     expect(game.challenge(up.id, reader.id, sports.id).ok).toBe(false); // too late: the wheel has spun
-    expect(up.challengesLeft).toBe(3);
+    expect(up.challengesLeft).toBe(1);
+  });
+
+  it('lets a player challenge only once a game, while the others keep theirs', () => {
+    const { game, up, reader, third } = threePlayers();
+    const [sports, history] = giveTower(game, reader.id, [
+      ['Sports', 'hard'],
+      ['History', 'hard'],
+    ]);
+    expect(game.challenge(up.id, reader.id, sports.id).ok).toBe(true);
+    game.rule(third.id, 'wrong');
+    vi.advanceTimersByTime(7_000);
+    // Play on until the same player is up again.
+    while (game.turn!.playerId !== up.id) playTurn(game, 'easy', 'wrong');
+    expect(game.phase).toBe('spin');
+    expect(game.challenge(up.id, reader.id, history.id).ok).toBe(false);
+    expect(game.phase).toBe('spin');
+    expect(reader.challengesLeft).toBe(1);
+    expect(third.challengesLeft).toBe(1);
+  });
+
+  it('gives more challenges when the settings say so', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben'], 1, { challengesPerGame: 3 });
+    const up = game.seatById(game.turn!.playerId)!;
+    const reader = game.seatById(game.turn!.readerId)!;
+    expect(game.seats.every((seat) => seat.challengesLeft === 3)).toBe(true);
+    const [sports] = giveTower(game, reader.id, [['Sports', 'hard']]);
+    expect(game.challenge(up.id, reader.id, sports.id).ok).toBe(true);
+    expect(up.challengesLeft).toBe(2);
   });
 
   it('does not let anyone challenge a player who has left the game', () => {
