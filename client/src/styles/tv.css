@@ -1511,7 +1511,7 @@
     inset 0 0.1em 0 rgba(255, 255, 255, 0.55),
     inset 0 -0.16em 0.3em rgba(0, 0, 0, 0.28),
     0 0 0 0.11em rgba(255, 255, 255, 0.92),
-    0 0 1.3em 0.2em var(--player);
+    0 0 0.8em 0.12em var(--player);
 }
 
 .fighter-name {
@@ -1604,7 +1604,7 @@
   text-transform: uppercase;
   text-shadow:
     0 0.06em 0 #4c0519,
-    0 0 0.5em rgba(255, 255, 255, 0.6);
+    0 0 0.28em rgba(255, 255, 255, 0.6);
   animation: splash-word 1.9s cubic-bezier(0.2, 1.5, 0.4, 1) both;
 }
 
@@ -1662,16 +1662,17 @@
   animation: verdict-pop 0.6s cubic-bezier(0.3, 1.7, 0.5, 1) both;
 }
 
+/* The glows on very large text are kept narrow: see the note on .btn-start.is-ready. */
 .is-correct .verdict {
   text-shadow:
     0 0.055em 0 rgba(4, 2, 20, 0.55),
-    0 0 0.8em rgba(74, 222, 128, 0.6);
+    0 0 0.38em rgba(74, 222, 128, 0.65);
 }
 
 .is-wrong .verdict {
   text-shadow:
     0 0.055em 0 rgba(4, 2, 20, 0.55),
-    0 0 0.8em rgba(251, 113, 133, 0.5);
+    0 0 0.38em rgba(251, 113, 133, 0.55);
 }
 
 @keyframes verdict-pop {
