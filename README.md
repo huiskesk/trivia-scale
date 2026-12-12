@@ -4,25 +4,40 @@ This is a multiplayer trivia game meant for in-room competitions.
 
 The TV shows the game, and every player uses their own phone. The full plan is in [Trivia Scale Design Doc.md](Trivia%20Scale%20Design%20Doc.md).
 
-**Status: Phase 1 (Core turn) is built, plus the category wheel from Phase 2.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks Easy, Medium or Hard, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. The climb on the TV shows everyone's progress, and the first player to reach step 16 wins. Phones that drop can rejoin.
+**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. Phones that drop can rejoin.
 
-`data/questions.json` holds 300 questions: 10 for each category and difficulty. They are marked `unreviewed` because no person has checked them yet.
+`data/questions.json` holds 300 questions: 10 for each category and difficulty. They are marked `unreviewed` until a person has checked them. See [Reviewing the questions](#reviewing-the-questions).
 
 ## How a turn works
 
-1. **Spin.** The player who is up swipes the wheel round on their phone and lets go. A harder flick spins longer. **Just spin it for me** spins it for them. The TV shows the same spin.
+1. **Spin.** The player who is up swipes the wheel round on their phone and lets go. A harder flick spins longer. **Just spin it for me** spins it for them. The TV shows the same spin. (Or they can [challenge](#challenges) instead of spinning.)
 2. **Category.** The wheel never lands on the category the player had last turn. Two wedges are special:
    - **Player's Choice:** the player picks the category on their phone.
    - **Family's Choice:** everyone else votes on their phone. Most votes wins, and a tie is settled at random. The vote closes once everyone has voted, or after 15 seconds.
-3. **Difficulty.** The player picks Easy, Medium or Hard: 1, 2 or 3 steps up for a right answer.
+3. **Block.** The player picks an Easy, Medium or Hard block: 1, 2 or 3 steps tall.
 4. **Question.** The reader sees the question and the answer on their phone, reads it out, and taps **Correct** or **Not quite**. After 30 seconds the TV says "Time's up!". **Skip: bad question** deals a new one.
-5. The turn passes to the next player, and the player who just went reads.
+5. **Tower.** A right answer drops the block onto the player's tower, in the color of its category. A wrong answer adds nothing.
+6. The turn passes to the next player, and the player who just went reads.
+
+The first tower to reach the gold line, 16 steps up, wins. The last block may stick out past the line.
+
+### Challenges
+
+Each player has 3 challenges in a game. A challenge takes the place of a spin:
+
+1. On your turn, tap **Challenge** under the wheel on your phone.
+2. Pick one block from any tower that is taller than yours, then tap **Challenge!**
+3. You get a question in that block's category and difficulty.
+   - **Right:** the block moves to the top of your tower. The other tower drops by the same amount.
+   - **Wrong:** nothing moves, and your turn ends. The block can be challenged again later.
+
+Either way, the challenge is used up. The player whose block is at stake never reads the question, unless there are only two players.
 
 ### The phone menu
 
 The **⋯** button at the top of every phone opens a menu:
 
-- **Leave the game** goes to an exit page. Your turns are skipped, but you keep your place on the climb. **Rejoin the game** brings you back. **Quit** closes the tab where the browser allows it.
+- **Leave the game** goes to an exit page. Your turns are skipped, but you keep your tower. Nobody can challenge it while you are away. **Rejoin the game** brings you back. **Quit** closes the tab where the browser allows it.
 - **End the game for everyone** asks first, then sends everyone back to the lobby. The TV's **End game** does the same.
 - **Play again** appears once someone has won. Everyone goes back to the lobby for a new game.
 
@@ -64,16 +79,19 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-45 tests check the rules:
+59 tests check the rules:
 
-- Turn order, who reads, the steps for each difficulty, Skip, the answer clock and the end of the game.
+- Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
 - Player's Choice and Family's Choice. Votes stay secret until the vote closes.
+- Towers: each right answer adds a block in the category asked, bigger for harder questions.
+- Challenges: who can be challenged, what a right and a wrong answer do, and who reads.
+- The reviewer is only asked the held-back questions, and nobody else ever gets them.
 - Leaving and rejoining mid-game.
 - No question is asked twice, and the 300 questions are in the right format.
 - Only the reader's phone is ever sent the question.
 
-Some tests start the real server, connect a TV and phones, and play a whole game to the top step.
+Some tests start the real server, connect a TV and phones, and play a whole game to the top, and a challenge from one tower to another.
 
 ### Try it on one computer
 
@@ -81,37 +99,59 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 
 ### Play-test with a TV and three phones
 
-- [ ] Three phones scan the QR code, type their names and join. Each one gets a lane on the TV's climb.
+- [ ] Three phones scan the QR code, type their names and join. Each one gets a lane on the TV, where their tower will grow.
 - [ ] **Start game** on the TV, or on a phone after "Yes, start", puts the lanes in a random turn order.
 - [ ] The player who is up sees the wheel on their phone. A slow drag says "Faster!". A real flick spins it, and the TV shows the same spin. **Just spin it for me** works too.
 - [ ] Nobody gets the same category two turns in a row.
 - [ ] **Player's Choice:** the player picks the category on their phone.
 - [ ] **Family's Choice:** the other phones vote. The TV shows who has voted, but not what they voted, and a 15-second clock.
 - [ ] Only the reader's phone shows the question and the answer.
-- [ ] **Correct** moves the player up 1, 2 or 3 steps. **Not quite** leaves them where they are. **Skip: bad question** deals a new question.
+- [ ] **Correct** drops a block of 1, 2 or 3 steps onto the player's tower, in the color of the category. **Not quite** adds nothing. **Skip: bad question** deals a new question.
 - [ ] If nobody taps anything for 30 seconds, the TV says "Time's up!" and waits for the reader.
 - [ ] Lock a phone or close its tab mid-game. The TV marks the player offline. Unlock the phone, or rescan the small **Rejoin** code on the TV and tap your name, and the player is back in their seat.
-- [ ] On a phone, tap **⋯**, then **Leave the game**. The TV marks the player away and skips their turns. **Rejoin the game** brings them back on the same step.
+- [ ] **Challenge:** once another tower is taller than yours, the **Challenge** button under your wheel lights up. Tap it, pick a block and tap **Challenge!** The TV shows who challenges whom, and for which block.
+- [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, one of your three challenge marks is used up.
+- [ ] On a phone, tap **⋯**, then **Leave the game**. The TV marks the player away and skips their turns. **Rejoin the game** brings them back with the same tower.
 - [ ] **⋯** → **End the game for everyone** sends everyone back to the lobby.
-- [ ] Play until someone reaches step 16. The TV shows the winner. **Play again** on a phone, or **New game** on the TV, goes back to the lobby with everyone still joined.
+- [ ] Play until a tower reaches the gold line at step 16. The TV shows the winner. **Play again** on a phone, or **New game** on the TV, goes back to the lobby with everyone still joined.
 
 ## Change things
 
 | To change | Edit |
 | --- | --- |
-| Names a phone can tap instead of typing (optional) | `data/family.json` |
-| The questions | `data/questions.json` (the Question format from the design doc) |
-| Track length, steps per difficulty, timers (spin, vote, answer), player limits | `shared/config.ts` |
+| Names a phone can tap instead of typing (optional) | `names` in `data/family.json` |
+| Who reviews the questions | `reviewer` in `data/family.json` |
+| The questions | `data/questions.json` (the Question format from the design doc, plus `reserved`) |
+| How tall a tower must be to win, block sizes, timers (spin, vote, answer), player limits | `shared/config.ts` |
+| How many challenges each player gets | `challengesPerGame` in `shared/config.ts` (0 turns challenges off) |
 | The wheel's wedges and their order | `WHEEL` in `shared/config.ts` |
-| The wedges' colors and icons | `client/src/ui.tsx` |
+| The colors and icons of the categories (wedges and blocks) | `client/src/ui.tsx` |
+| The colors, fonts and background of every screen | `client/src/styles/theme.css` |
 
 Restart the game server after editing (in Replit, press Stop, then Run).
 
+## Reviewing the questions
+
+One player can review the questions and still play. `data/family.json` names that player as the `reviewer` (Kevin, for now).
+
+- **225 questions are for review.** The reviewer reads them on the review page: a private page in Claude called **Trivia Scale · Question review**. For each question they choose Keep, Fix or Cut, say whether it felt too easy or too hard, and can add tags and a note. The page saves this feedback, and it steers the next round of questions.
+- **75 questions are held back.** They have `"reserved": true` in `data/questions.json`: 2 or 3 for each category and difficulty. They are not on the review page. In a game, the reviewer's own turns get only these questions, and nobody else is ever asked them. So the reviewer is never asked a question they have reviewed.
+
+For this to work:
+
+- The reviewer joins the game under the same name as in `data/family.json`.
+- The reviewer does not read the reserved questions in `data/questions.json`.
+
+The held-back set is small. If the reviewer uses up a category's held-back questions at one difficulty in a game, they get a held-back question from another category. Questions also come back in later games, so after several game nights the reviewer will have heard most of the 75.
+
 ## The TV screen
 
-- **The climb, on the left.** Each player has a lane, in turn order, from Start at the bottom to the Top at step 16. A token with their initials climbs it, so the leader is easy to see from across the room. Under each lane are the player's name and a tag: **Up**, **Reads**, **Offline** or **Away**. While a question is live, a dashed ring shows where a right answer takes the player.
-- **The stage, on the right.** It shows what is happening now: the QR code to join, the wheel, the Player's Choice and Family's Choice boards, the category, the answer clock, the answer, and the winner.
+- **The towers, on the left.** Each player has a lane, in turn order. Their blocks stack up from the floor toward the gold line at step 16, and a token with their initials stands on top with the tower's height. Each block has the color and icon of its category, and it is 1, 2 or 3 steps tall. Under each lane are the player's name, a tag (**Up**, **Reads**, **Defends**, **Offline** or **Away**) and the challenges they have left.
+- **While a question is live,** a dashed outline on the tower shows the block the player is going for. A right answer drops the block into it. In a challenge, the block at stake glows on the other tower, and flies across if the challenger is right.
+- **The stage, on the right.** It shows what is happening now: the QR code to join, the wheel, the Player's Choice and Family's Choice boards, the blocks to pick from, the answer clock, the challenge, the answer, and the winner.
 - **The bar at the top of the stage** shows the turn number, the small **Rejoin** code and **End game**.
+
+Every screen uses the same look: a night sky, blocks in ten category colors, and two fonts, Lilita One and Outfit. The fonts are in `client/src/fonts/` with their licenses (SIL Open Font License), so the game needs no internet connection for them.
 
 ## How it's built
 
@@ -120,10 +160,15 @@ A Node.js server (Express + Socket.IO) holds the game. A React front end has two
 ```
 client/              React front end (built with Vite)
   src/Wheel.tsx      the category wheel, on the TV and on the phone of the player who is up
-  src/host/          the TV screen: the climb (Climb.tsx) and the stage (HostApp.tsx)
-  src/play/          the phone screen: name entry, the wheel, the votes, the reader's view and the menu
+  src/ui.tsx         parts every screen uses: blocks, tokens, category colors, the sky, confetti
+  src/host/          the TV screen: the towers (Towers.tsx) and the stage (HostApp.tsx)
+  src/play/          the phone screen: name entry, the wheel, the challenge picker, the votes,
+                     the reader's view, the towers and the menu
+  src/styles/        theme.css (every screen), tv.css and phone.css
+  src/fonts/         the two fonts and their licenses
 server/
-  game.ts            the rules: turn order, the wheel, votes, reader, difficulty, ruling, steps, leaving, winner
+  game.ts            the rules: turn order, the wheel, votes, reader, blocks, challenges, ruling, leaving, winner
+  questions.ts       checks the question file and deals the questions
   views.ts           what each screen may see (the question goes only to the reader)
   app.ts             the web server and the live connection to every screen
   index.ts           starts the server
@@ -145,6 +190,8 @@ tests/               automated tests
 These come in later phases of the design doc:
 
 - **Phase 2:** Back/Doubt bets, chips and cash-in, Double Down, the streak bonus.
-- **Phase 3:** the Summit Question, the full game-over screen, pausing when a key player drops, the host control panel, saved snapshots. For now, the first player to reach the top wins.
-- **Phase 4:** AI-generated, fact-checked questions, the review page and the reserved set.
-- **Phase 5:** sound, animations, team mode and the question-text-on-TV setting.
+- **Phase 3:** the Summit Question, the full game-over screen, pausing when a key player drops, the host control panel, saved snapshots. For now, the first tower to reach the top wins.
+- **Phase 4:** AI-generated, fact-checked questions, and keeping track of which questions each family has already heard. The review page and the held-back set exist now, in a simple form.
+- **Phase 5:** sound, team mode and the question-text-on-TV setting.
+
+Towers of blocks and challenges are not in the design doc. They were added after play-testing. In the design doc a player only ever risks their own progress; a challenge changes that, since it can take a block from another player.

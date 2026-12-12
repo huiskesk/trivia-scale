@@ -18,7 +18,7 @@ export interface Question {
   reviewed_by: string;
   status: string;
   /**
-   * Held back from the reviewer (Kevin) so he can still play: his own turns draw only from these,
+   * Held back from the reviewer so they can still play: their own turns draw only from these,
    * and everyone else's turns never do.
    */
   reserved: boolean;

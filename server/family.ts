@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 export interface Family {
   names: string[];
   /**
-   * The player who reviews the questions (Kevin). His own turns draw only from the reserved
-   * questions, which are hidden from him, so he can still play. Null if nobody reviews.
+   * The player who reviews the questions. Their own turns draw only from the reserved
+   * questions, which are hidden from them, so they can still play. Null if nobody reviews.
    */
   reviewer: string | null;
 }

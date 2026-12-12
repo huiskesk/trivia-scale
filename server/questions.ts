@@ -82,9 +82,9 @@ export function validateQuestions(data: unknown): Question[] {
  * Deals questions for one game. A question asked in a game is not asked again in
  * that game, and a skipped question is set aside until the server restarts.
  *
- * The questions come in two sets. The reserved set is held back from the reviewer (Kevin),
- * so his turns draw from it and everyone else's draw from the rest. Each set is used up
- * before a turn borrows from the other.
+ * The questions come in two sets. The reserved set is held back from the reviewer, who is named
+ * in data/family.json: their turns draw from it and everyone else's draw from the rest. Each set
+ * is used up before a turn borrows from the other.
  */
 export class QuestionDeck {
   private readonly used = new Set<string>();
