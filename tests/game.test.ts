@@ -564,6 +564,15 @@ describe('challenges', () => {
     expect(game.challenge(up.id, third.id, sports.id).ok).toBe(false);
   });
 
+  it('can be switched off by giving every player 0 challenges', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben'], 1, { challengesPerGame: 0 });
+    const up = game.seatById(game.turn!.playerId)!;
+    const reader = game.seatById(game.turn!.readerId)!;
+    const [sports] = giveTower(game, reader.id, [['Sports', 'hard']]);
+    expect(game.challenge(up.id, reader.id, sports.id).ok).toBe(false);
+    expect(game.phase).toBe('spin');
+  });
+
   it('lets the player whose block is at stake read in a two-player game, since nobody else can', () => {
     const game = startedGame(['Kevin', 'Ann']);
     const up = game.seatById(game.turn!.playerId)!;

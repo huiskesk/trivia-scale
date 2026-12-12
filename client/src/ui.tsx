@@ -155,6 +155,8 @@ export function Avatar({ player, mark, className }: { player: PlayerInfo | undef
 
 /** The challenges a player has left, as lit and spent diamonds. */
 export function Pips({ left, total, className }: { left: number; total: number; className?: string }) {
+  // With challenges switched off (0 in the settings), there is nothing to count.
+  if (total <= 0) return null;
   return (
     <span
       className={cx('pips', className)}

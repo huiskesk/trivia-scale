@@ -189,17 +189,20 @@ function Lobby({ view, join }: { view: HostView; join: { url: string; unreachabl
             The first tower to the gold line, {trackLength} steps up, wins.
           </span>
         </li>
-        <li>
-          <span className="how-icon" aria-hidden="true">
-            ⚔️
-          </span>
-          <span className="how-text">
-            <strong>
-              {challengesPerGame} {challengesPerGame === 1 ? 'challenge' : 'challenges'} each
-            </strong>
-            Skip the wheel to win a block from a taller tower.
-          </span>
-        </li>
+        {/* With challenges switched off (0 in the settings), the card is left out. */}
+        {challengesPerGame > 0 && (
+          <li>
+            <span className="how-icon" aria-hidden="true">
+              ⚔️
+            </span>
+            <span className="how-text">
+              <strong>
+                {challengesPerGame} {challengesPerGame === 1 ? 'challenge' : 'challenges'} each
+              </strong>
+              Skip the wheel to win a block from a taller tower.
+            </span>
+          </li>
+        )}
       </ul>
     </div>
   );

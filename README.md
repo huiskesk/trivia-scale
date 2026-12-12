@@ -79,7 +79,7 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-59 tests check the rules:
+60 tests check the rules:
 
 - Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
