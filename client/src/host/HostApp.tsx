@@ -48,8 +48,18 @@ import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
 import { Wheel } from '../Wheel';
 import { fullscreenSupported, toggleFullscreen, useFullscreen } from './fullscreen';
-import { playSound, playWheelTick, setSoundOn, soundState, soundSupported, startSound, useSoundState } from './sound';
-import { cuesFor, TICK_FROM_SECONDS } from './soundCues';
+import {
+  keepSoundAwake,
+  playAt,
+  playSound,
+  playWheelClicks,
+  setSoundOn,
+  soundState,
+  soundSupported,
+  startSound,
+  useSoundState,
+} from './sound';
+import { clockTicks, cuesFor } from './soundCues';
 import { Towers } from './Towers';
 import '../styles/tv.css';
 
@@ -68,7 +78,7 @@ function joinAddress(lanOrigin: string | null): { url: string; unreachable: bool
 
 export function HostApp() {
   const { view, connected, clockOffset } = useGameView<HostView>(hostHello);
-  useSoundCues(view);
+  useSoundCues(view, clockOffset);
   useToolKeys();
 
   if (!view) {
@@ -127,20 +137,31 @@ export function HostApp() {
   );
 }
 
-/** Plays the sound for each thing that happens: each new view of the game is compared with the one before it. */
-function useSoundCues(view: HostView | null): void {
+/**
+ * Plays the sound for each thing that happens: each new view of the game is compared with the
+ * one before it. It also ticks the answer clock through its last seconds.
+ */
+function useSoundCues(view: HostView | null, clockOffset: number): void {
   const before = useRef<HostView | null>(null);
   useEffect(startSound, []);
   useEffect(() => {
     if (!view) return;
+    // The game is being played: keep the sound line open, so the next sound starts on time.
+    keepSoundAwake();
     for (const cue of cuesFor(before.current, view)) playSound(cue.sound, { delay: cue.delay });
     before.current = view;
   }, [view]);
-}
 
-/** The clock ticks through its last seconds, in step with the number on the screen. */
-function tickLastSeconds(seconds: number): void {
-  if (seconds >= 1 && seconds <= TICK_FROM_SECONDS) playSound('clockTick');
+  // The ticks are set up once for each answer clock, at the moments its number will change.
+  // A new clock (the reader skipped a question) sets up new ticks, and a clock that stops calls its ticks off.
+  const deadline = view?.phase === 'answer' ? (view.turn?.deadline ?? null) : null;
+  const offset = useRef(clockOffset);
+  offset.current = clockOffset;
+  useEffect(() => {
+    if (deadline === null) return;
+    // The deadline is on the server's clock. Taking the offset away puts it on this computer's.
+    return playAt('clockTick', clockTicks(deadline - offset.current));
+  }, [deadline]);
 }
 
 /** Two keys work anywhere on the TV page: M turns the sound on and off, and F goes full screen and back. */
@@ -495,7 +516,6 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
                     clockOffset={clockOffset}
                     totalSeconds={view.rules.answerSeconds}
                     className="clock-side"
-                    onSecond={tickLastSeconds}
                   />
                 )}
                 <div className="challenge-words">
@@ -536,7 +556,6 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
                 clockOffset={clockOffset}
                 totalSeconds={view.rules.answerSeconds}
                 className="clock-tv"
-                onSecond={tickLastSeconds}
               />
             )}
           </div>
@@ -724,7 +743,7 @@ function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number
         clockOffset={clockOffset}
         landedWedge={landed ? spin.wedge : null}
         onStop={setStoppedAt}
-        onTick={playWheelTick}
+        onClicks={playWheelClicks}
         idle
         className="wheel-tv"
       />

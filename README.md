@@ -81,7 +81,7 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-71 tests check the rules:
+90 tests check the rules:
 
 - Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
@@ -93,6 +93,8 @@ npm test
 - No question is asked twice, and the 300 questions are in the right format.
 - Only the reader's phone is ever sent the question.
 - Which sound the TV plays for each thing that happens, and when it stays quiet.
+- When the wheel clicks: the clicks only ever slow down, and each one falls as a wedge passes the pointer.
+- When the clock ticks, and how each screen keeps its countdown in step with the server.
 
 Some tests start the real server, connect a TV and phones, and play a whole game to the top, and a challenge from one tower to another.
 
@@ -112,7 +114,7 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 - [ ] Only the reader's phone shows the question and the answer.
 - [ ] **Correct** drops a block of 1, 2 or 3 steps onto the player's tower, in the color of the category. **Not quite** adds nothing. **Skip: bad question** deals a new question.
 - [ ] If nobody taps anything for 30 seconds, the TV says "Time's up!" and waits for the reader. The clock ticks through its last 5 seconds, then a gong sounds.
-- [ ] The wheel clicks as it spins. A right answer and a wrong answer each have their own sound. Phones stay silent. The speaker button on the TV (or **M**) mutes it all.
+- [ ] The wheel clicks as it spins: a quick, even rattle that slows down smoothly with the wheel. A right answer and a wrong answer each have their own sound. Phones stay silent. The speaker button on the TV (or **M**) mutes it all.
 - [ ] Lock a phone or close its tab mid-game. The TV marks the player offline. Unlock the phone, or rescan the small **Rejoin** code on the TV and tap your name, and the player is back in their seat.
 - [ ] **Challenge:** once another tower is taller than yours, the **Challenge** button under your wheel lights up. Tap it, pick a block and tap **Challenge!** The TV shows who challenges whom, and for which block.
 - [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, your challenge mark (the gold diamond) goes hollow, and on your next turn the **Challenge** button is gone.
@@ -136,6 +138,7 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 | A sound | Replace its file in `client/src/sounds/` (keep the file's name) |
 | How loud each sound is | `SOUNDS` in `client/src/host/sound.ts` |
 | When each sound plays (or to switch one off) | `cuesFor` in `client/src/host/soundCues.ts` |
+| How fast the wheel's clicks come | `CLICK_EVERY` in `client/src/spin.ts` (a bigger number is a slower rattle) |
 
 Restart the game server after editing (in Replit, press Stop, then Run).
 
@@ -193,6 +196,23 @@ The start of a game and the wheel coming to rest are silent on purpose.
 - **Volume** is the computer's or the TV's own volume.
 - The files are in `client/src/sounds/`. They were made with ElevenLabs' sound effects generator. The game needs no key and no internet connection to play them.
 
+### Keeping time
+
+- **The clicks and the ticks are set up ahead of time.** A spin is known in full the moment it starts, and so is the clock's last five seconds. The TV page works out the moment of every click and tick, and hands each one to the browser's own sound clock about a second early. That clock keeps perfect time, so the clicks and ticks fall evenly even when the picture stutters.
+- **The wheel's clicks follow the wheel.** A hard spin starts as a quick, even rattle, and the pace only ever slows down. Once the wheel is slow enough, each click falls exactly as a wedge passes the pointer.
+- **The sound line stays open.** Browsers, wireless speakers and TVs stop listening after a stretch of silence. The next sound then starts late, or loses its first instant. So while a game is on, the TV page plays a hush between the sounds that is far too quiet to hear, and the line never goes to sleep. The hush stops when the sound is muted, and ten minutes after the game last changed, so an idle TV page lets the computer rest.
+- **Every screen follows the server's clock.** Each message from the server carries its time. A screen keeps the best of its recent measurements, so a countdown doesn't jump when one message arrives late.
+
+### Sound over AirPlay
+
+The TV page can't remove a delay that happens after the sound has left the computer. If the sound stutters, drops out or trails the picture on a TV that is fed over AirPlay:
+
+- **A cable is the sure fix.** An HDMI cable from the computer to the TV has no delay and no drop-outs.
+- **Otherwise, help the Wi-Fi.** AirPlay usually sends the picture and the sound by way of the Wi-Fi router. A weak or busy link stutters, and that depends more on how far each device is from the router than on how far the computer is from the TV.
+  - Put the computer and the TV (or Apple TV) on the same network, on its 5 GHz band if it has one.
+  - If the TV or Apple TV has a network socket, wire it to the router.
+  - Move the computer closer to the router, and pause other heavy use of the Wi-Fi during the game.
+
 ## The look
 
 Every screen looks like a page of an old book about Roman building:
@@ -210,6 +230,8 @@ A Node.js server (Express + Socket.IO) holds the game. A React front end has two
 ```
 client/              React front end (built with Vite)
   src/Wheel.tsx      the category wheel, on the TV and on the phone of the player who is up
+  src/spin.ts        the wheel's arithmetic: where a spin ends, and when the wheel clicks
+  src/serverClock.ts keeps every screen's countdown in step with the server's clock
   src/ui.tsx         parts every screen uses: blocks, tokens, category colors, the backdrop, confetti
   src/icons.tsx      the game's own icons
   src/host/          the TV screen: the towers (Towers.tsx) and the stage (HostApp.tsx),

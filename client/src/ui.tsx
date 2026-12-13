@@ -286,13 +286,27 @@ export function initials(names: string[]): string[] {
   });
 }
 
-/** Milliseconds left until a deadline in server time, updated several times a second. */
+/**
+ * Milliseconds left until a deadline in server time. It is updated several times a second, and
+ * also just as each whole second passes, so the number on a clock changes right on time.
+ */
 export function useTimeLeft(deadline: number | null, clockOffset: number): number | null {
   const [, rerender] = useReducer((count: number) => count + 1, 0);
+  const offset = useRef(clockOffset);
+  offset.current = clockOffset;
   useEffect(() => {
     if (deadline === null) return;
-    const timer = window.setInterval(rerender, 200);
-    return () => window.clearInterval(timer);
+    let timer = 0;
+    const sleep = () => {
+      const left = deadline - (Date.now() + offset.current);
+      timer = window.setTimeout(wake, left > 0 ? Math.min(200, (left % 1000) + 1) : 200);
+    };
+    const wake = () => {
+      rerender();
+      sleep();
+    };
+    sleep();
+    return () => window.clearTimeout(timer);
   }, [deadline]);
   return deadline === null ? null : Math.max(0, deadline - (Date.now() + clockOffset));
 }
@@ -302,20 +316,13 @@ interface ClockProps {
   clockOffset: number;
   totalSeconds: number;
   className?: string;
-  /** Called with the number on the clock each time it changes: the TV ticks through the last few seconds. */
-  onSecond?: (seconds: number) => void;
 }
 
 /** The answer countdown: a dial whose gold ring empties, with the seconds in the middle. */
 export function Clock(props: ClockProps) {
   const msLeft = useTimeLeft(props.deadline, props.clockOffset);
-  const seconds = msLeft === null ? null : Math.ceil(msLeft / 1000);
-  const onSecond = useRef(props.onSecond);
-  onSecond.current = props.onSecond;
-  useEffect(() => {
-    if (seconds !== null) onSecond.current?.(seconds);
-  }, [seconds]);
-  if (msLeft === null || seconds === null) return null;
+  if (msLeft === null) return null;
+  const seconds = Math.ceil(msLeft / 1000);
   const fraction = Math.min(1, msLeft / (props.totalSeconds * 1000));
   const radius = 44;
   const circumference = 2 * Math.PI * radius;

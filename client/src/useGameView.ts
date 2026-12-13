@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HelloMessage, HostView, PhoneView } from '../../shared/types';
+import { addMeasurement, clockOffsetFrom } from './serverClock';
 import { socket } from './socket';
 
 export interface Connection<V> {
@@ -16,6 +17,8 @@ export interface Connection<V> {
  */
 export function useGameView<V extends HostView | PhoneView>(hello: () => HelloMessage): Connection<V> {
   const [state, setState] = useState<Connection<V>>({ view: null, connected: false, clockOffset: 0 });
+  /** Recent measurements of the server's clock against ours: see serverClock.ts. */
+  const measurements = useRef<number[]>([]);
 
   useEffect(() => {
     const onConnect = () => {
@@ -23,8 +26,10 @@ export function useGameView<V extends HostView | PhoneView>(hello: () => HelloMe
       socket.emit('hello', hello());
     };
     const onDisconnect = () => setState((current) => ({ ...current, connected: false }));
-    const onView = (view: HostView | PhoneView) =>
-      setState({ view: view as V, connected: true, clockOffset: view.serverNow - Date.now() });
+    const onView = (view: HostView | PhoneView) => {
+      measurements.current = addMeasurement(measurements.current, view.serverNow - Date.now());
+      setState({ view: view as V, connected: true, clockOffset: clockOffsetFrom(measurements.current) });
+    };
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);

@@ -3,9 +3,10 @@
 // now, and lists the sounds for that change. sound.ts plays them. Nothing here touches the
 // browser, so the tests can check these rules without a screen or a speaker.
 //
-// Two sounds are not in this list because they follow the picture, not the game: the click of
-// the wheel as each wedge goes by, and the tick of the clock in its last seconds. The TV plays
-// those itself, from the wheel and the clock (see HostApp.tsx).
+// Two sounds are not in that list, because their moments are known ahead of time: the clicks of
+// the wheel during a spin (spinClicks in ../spin.ts works those out) and the ticks of the clock
+// in its last seconds (clockTicks, below). The TV hands both to the sound clock early, so they
+// keep perfect time (see playAt in sound.ts).
 
 import type { HostView } from '../../../shared/types';
 
@@ -29,6 +30,16 @@ export interface Cue {
 
 /** The clock ticks once a second from this many seconds left, down to 1. Then the gong sounds. */
 export const TICK_FROM_SECONDS = 5;
+
+/**
+ * The moments the answer clock ticks: as each of its last seconds begins, which is when the
+ * number on the clock changes. `deadline` is the moment the clock reaches zero, and the ticks
+ * come back on the same clock, in order.
+ * (The gong at zero is not one of them: the server says when time is up, and that is a cue.)
+ */
+export function clockTicks(deadline: number): number[] {
+  return Array.from({ length: TICK_FROM_SECONDS }, (_, index) => deadline - (TICK_FROM_SECONDS - index) * 1000);
+}
 
 /** A block won in a challenge leaves its old tower this long after the answer is shown (see FLIGHT in Towers.tsx). */
 const BLOCK_FLIES_AFTER = 500;

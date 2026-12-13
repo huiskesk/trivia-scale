@@ -3,14 +3,15 @@
 // The TV shows it big. The phone of the player who is up shows it too, and there a finger can flick
 // it round: the harder the flick, the longer it spins. The server decides where it lands, and every
 // screen animates the same spin from wherever its wheel happens to be.
+// The wheel's arithmetic is in spin.ts.
 
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { FAMILYS_CHOICE, PLAYERS_CHOICE, WHEEL, type Wedge } from '../../shared/config';
 import type { SpinInfo } from '../../shared/types';
 import { iconShapes } from './icons';
+import { easeOut, mod, SLICE, spinClicks, spinEnd, wedgeAt } from './spin';
 import { cx, WEDGE_COLORS, WEDGE_ICONS } from './ui';
 
-const SLICE = 360 / WHEEL.length;
 const RADIUS = 100;
 /** Degrees per millisecond the TV's wheel drifts while it waits for a flick. */
 const IDLE_SPEED = 0.006;
@@ -26,22 +27,6 @@ const FASTEST_FLICK = 1.6;
 
 /** Where the wheel rests between spins, so the next spin starts where the last one stopped. */
 let restingAngle = 0;
-
-const mod = (value: number, by: number) => ((value % by) + by) % by;
-/** Fast at first, then slowing to a stop, like a real wheel. */
-const easeOut = (progress: number) => 1 - Math.pow(1 - progress, 3);
-
-/** The angle (clockwise degrees) a spin ends at: whole turns in its direction, then on to its landing spot. */
-export function spinEnd(from: number, spin: SpinInfo): number {
-  const landing = -(spin.wedge + spin.offset) * SLICE;
-  const extra = mod(spin.direction * (landing - from), 360);
-  return from + spin.direction * (spin.turns * 360 + extra);
-}
-
-/** The wedge under the pointer when the wheel is turned to this angle. */
-export function wedgeAt(angle: number): number {
-  return Math.floor(mod(-angle, 360) / SLICE) % WHEEL.length;
-}
 
 /** A point on the wheel, `radius` from the middle, at `angle` degrees clockwise from the top. */
 function point(angle: number, radius: number): string {
@@ -100,8 +85,12 @@ interface WheelProps {
   landedWedge?: number | null;
   /** Called when a spin finishes, with its startedAt. */
   onStop?: (startedAt: number) => void;
-  /** Called each time a wedge passes the pointer during a spin: the TV clicks. (Not while the wheel drifts or a finger turns it.) */
-  onTick?: () => void;
+  /**
+   * Called as a spin starts here, with the moment of each click still to come (on this computer's
+   * clock, as Date.now() gives it): the TV plays them. It may give back a function that calls the
+   * clicks off, for a spin that is cut short. (The wheel is silent while it drifts or a finger turns it.)
+   */
+  onClicks?: (times: number[]) => (() => void) | void;
   /** Lets a finger flick the wheel: called with the strength, from -1 to 1 (negative is counterclockwise). */
   onFlick?: (strength: number) => void;
   /** Called when a drag ends too slowly to count as a flick. */
@@ -112,7 +101,7 @@ interface WheelProps {
 }
 
 export function Wheel(props: WheelProps) {
-  const { spin, clockOffset, landedWedge = null, onStop, onTick, onFlick, onWeakFlick, idle = false, className } = props;
+  const { spin, clockOffset, landedWedge = null, onStop, onClicks, onFlick, onWeakFlick, idle = false, className } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const rotorRef = useRef<SVGGElement>(null);
   const pointerRef = useRef<SVGSVGElement>(null);
@@ -121,12 +110,12 @@ export function Wheel(props: WheelProps) {
   const drag = useRef<Drag | null>(null);
   const coasting = useRef<number | null>(null);
   // The latest props, for animation frames that outlive a render.
-  const latest = useRef({ clockOffset, onStop, onTick });
-  latest.current = { clockOffset, onStop, onTick };
+  const latest = useRef({ clockOffset, onStop, onClicks });
+  latest.current = { clockOffset, onStop, onClicks };
   const flickable = Boolean(onFlick) && !spin;
 
-  /** Turns the wheel, and flicks the pointer each time a new wedge comes under it. In a spin, each flick also clicks. */
-  const turnTo = (value: number, spinning = false) => {
+  /** Turns the wheel, and flicks the pointer each time a new wedge comes under it. */
+  const turnTo = (value: number) => {
     angle.current = value;
     rotorRef.current?.setAttribute('transform', `rotate(${value.toFixed(2)})`);
     const under = wedgeAt(value);
@@ -136,7 +125,6 @@ export function Wheel(props: WheelProps) {
         duration: 160,
         easing: 'ease-out',
       });
-      if (spinning) latest.current.onTick?.();
     }
   };
 
@@ -178,13 +166,17 @@ export function Wheel(props: WheelProps) {
     const from = angle.current;
     const to = spinEnd(from, spin);
     const startedHere = spin.startedAt - latest.current.clockOffset;
+    // The clicks are not played frame by frame. The whole spin is known now, so the moment of
+    // every click is worked out here and handed over at once (see spinClicks).
+    const now = Date.now();
+    const clicks = spinClicks(from, to, spin.duration)
+      .map((time) => startedHere + time)
+      .filter((time) => time > now);
+    const callOff = clicks.length > 0 ? latest.current.onClicks?.(clicks) : undefined;
     let frame = 0;
-    // The first step only puts the wheel where the spin has got to. After it, each wedge that passes clicks.
-    let underWay = false;
     const step = () => {
       const progress = Math.min(1, Math.max(0, (Date.now() - startedHere) / spin.duration));
-      turnTo(from + (to - from) * easeOut(progress), underWay);
-      underWay = true;
+      turnTo(from + (to - from) * easeOut(progress));
       if (progress < 1) {
         frame = requestAnimationFrame(step);
         return;
@@ -193,7 +185,10 @@ export function Wheel(props: WheelProps) {
       latest.current.onStop?.(spin.startedAt);
     };
     step();
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      callOff?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spinKey]);
 
