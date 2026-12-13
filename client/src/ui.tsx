@@ -1,6 +1,6 @@
 // Small pieces shared by the TV and phone screens.
 
-import { useEffect, useMemo, useReducer, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useEffect, useMemo, useReducer, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { difficultyLabel, FAMILYS_CHOICE, PLAYERS_CHOICE, type Category, type Wedge } from '../../shared/config';
 import type { Block, PlayerInfo, PublicView } from '../../shared/types';
 import { Icon, type IconName } from './icons';
@@ -297,11 +297,25 @@ export function useTimeLeft(deadline: number | null, clockOffset: number): numbe
   return deadline === null ? null : Math.max(0, deadline - (Date.now() + clockOffset));
 }
 
+interface ClockProps {
+  deadline: number | null;
+  clockOffset: number;
+  totalSeconds: number;
+  className?: string;
+  /** Called with the number on the clock each time it changes: the TV ticks through the last few seconds. */
+  onSecond?: (seconds: number) => void;
+}
+
 /** The answer countdown: a dial whose gold ring empties, with the seconds in the middle. */
-export function Clock(props: { deadline: number | null; clockOffset: number; totalSeconds: number; className?: string }) {
+export function Clock(props: ClockProps) {
   const msLeft = useTimeLeft(props.deadline, props.clockOffset);
-  if (msLeft === null) return null;
-  const seconds = Math.ceil(msLeft / 1000);
+  const seconds = msLeft === null ? null : Math.ceil(msLeft / 1000);
+  const onSecond = useRef(props.onSecond);
+  onSecond.current = props.onSecond;
+  useEffect(() => {
+    if (seconds !== null) onSecond.current?.(seconds);
+  }, [seconds]);
+  if (msLeft === null || seconds === null) return null;
   const fraction = Math.min(1, msLeft / (props.totalSeconds * 1000));
   const radius = 44;
   const circumference = 2 * Math.PI * radius;

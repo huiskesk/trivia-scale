@@ -2,9 +2,10 @@
 // Left: the towers, one for each player. Right: the stage, which shows what is happening now:
 // joining, the wheel, the category and difficulty, the question clock, a challenge, the answer
 // and the winner. The TV only shows what the server sends. Its only buttons are Start game,
-// End game and New game.
+// End game and New game, and two small tools: Sound and Full screen.
+// Only the TV makes sound (see sound.ts and soundCues.ts).
 
-import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   canChallenge,
@@ -46,6 +47,9 @@ import {
 import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
 import { Wheel } from '../Wheel';
+import { fullscreenSupported, toggleFullscreen, useFullscreen } from './fullscreen';
+import { playSound, playWheelTick, setSoundOn, soundState, soundSupported, startSound, useSoundState } from './sound';
+import { cuesFor, TICK_FROM_SECONDS } from './soundCues';
 import { Towers } from './Towers';
 import '../styles/tv.css';
 
@@ -64,6 +68,8 @@ function joinAddress(lanOrigin: string | null): { url: string; unreachable: bool
 
 export function HostApp() {
   const { view, connected, clockOffset } = useGameView<HostView>(hostHello);
+  useSoundCues(view);
+  useToolKeys();
 
   if (!view) {
     return (
@@ -90,6 +96,8 @@ export function HostApp() {
         <header className="stage-bar">
           <p className="stage-title">{stageTitle(view)}</p>
           <div className="stage-tools">
+            <SoundButton compact={playing} />
+            <FullscreenButton />
             {playing && (
               <button
                 className="link-button end-game"
@@ -116,6 +124,101 @@ export function HostApp() {
 
       {!connected && <div className="offline-banner">Lost the connection to the game server. Reconnecting…</div>}
     </div>
+  );
+}
+
+/** Plays the sound for each thing that happens: each new view of the game is compared with the one before it. */
+function useSoundCues(view: HostView | null): void {
+  const before = useRef<HostView | null>(null);
+  useEffect(startSound, []);
+  useEffect(() => {
+    if (!view) return;
+    for (const cue of cuesFor(before.current, view)) playSound(cue.sound, { delay: cue.delay });
+    before.current = view;
+  }, [view]);
+}
+
+/** The clock ticks through its last seconds, in step with the number on the screen. */
+function tickLastSeconds(seconds: number): void {
+  if (seconds >= 1 && seconds <= TICK_FROM_SECONDS) playSound('clockTick');
+}
+
+/** Two keys work anywhere on the TV page: M turns the sound on and off, and F goes full screen and back. */
+function useToolKeys(): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key?.toLowerCase();
+      if (key === 'm' && soundSupported) setSoundOn(soundState() !== 'on');
+      if (key === 'f') toggleFullscreen();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+
+/**
+ * A tool that was clicked with the mouse lets go of the keyboard's attention. Otherwise the
+ * browser would draw its outline round the button at the next key press, and leave it there
+ * for the rest of the game. (A click made from the keyboard keeps it.)
+ */
+function letGo(event: MouseEvent<HTMLButtonElement>): void {
+  if (event.detail > 0) event.currentTarget.blur();
+}
+
+/**
+ * The Sound button: a small speaker. Browsers keep a page silent until someone clicks it, so
+ * until that first click it is a brass button that asks for one. During a game the bar is
+ * fuller, so the brass button is `compact`: the speaker without the words.
+ */
+function SoundButton({ compact }: { compact: boolean }) {
+  const state = useSoundState();
+  if (!soundSupported) return null;
+  if (state === 'blocked') {
+    return (
+      <button
+        className={cx('btn', 'btn-primary', 'sound-prompt', compact && 'is-compact')}
+        title="Browsers keep a page silent until someone clicks it. One click anywhere on this page turns the sound on."
+        aria-label="Turn sound on"
+        onClick={() => setSoundOn(true)}
+      >
+        <Icon name="speaker" />
+        {!compact && 'Turn sound on'}
+      </button>
+    );
+  }
+  const on = state === 'on';
+  return (
+    <button
+      className={cx('tool-button', !on && 'is-off')}
+      title={on ? 'The sound is on. Click to mute it (or press M).' : 'The sound is off. Click to turn it on (or press M).'}
+      aria-label={on ? 'Mute the sound' : 'Turn the sound on'}
+      onClick={(event) => {
+        letGo(event);
+        setSoundOn(!on);
+      }}
+    >
+      <Icon name={on ? 'speaker' : 'speaker-off'} />
+    </button>
+  );
+}
+
+/** The Full screen button. A browser that can't go full screen (an iPhone) gets no button. */
+function FullscreenButton() {
+  const full = useFullscreen();
+  if (!fullscreenSupported) return null;
+  return (
+    <button
+      className="tool-button"
+      title={full ? 'Leave full screen (or press F or Esc).' : 'Fill the whole screen (or press F).'}
+      aria-label={full ? 'Leave full screen' : 'Full screen'}
+      onClick={(event) => {
+        letGo(event);
+        toggleFullscreen();
+      }}
+    >
+      <Icon name={full ? 'shrink' : 'expand'} />
+    </button>
   );
 }
 
@@ -387,7 +490,13 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
               </div>
               <div className="challenge-clock">
                 {clock ?? (
-                  <Clock deadline={turn.deadline} clockOffset={clockOffset} totalSeconds={view.rules.answerSeconds} className="clock-side" />
+                  <Clock
+                    deadline={turn.deadline}
+                    clockOffset={clockOffset}
+                    totalSeconds={view.rules.answerSeconds}
+                    className="clock-side"
+                    onSecond={tickLastSeconds}
+                  />
                 )}
                 <div className="challenge-words">
                   <p className="callout">
@@ -422,7 +531,13 @@ function Stage({ view, clockOffset }: { view: HostView; clockOffset: number }) {
           <div className="answer-row">
             {prize && <StageBlock block={prize} note="Playing for" />}
             {clock ?? (
-              <Clock deadline={turn.deadline} clockOffset={clockOffset} totalSeconds={view.rules.answerSeconds} className="clock-tv" />
+              <Clock
+                deadline={turn.deadline}
+                clockOffset={clockOffset}
+                totalSeconds={view.rules.answerSeconds}
+                className="clock-tv"
+                onSecond={tickLastSeconds}
+              />
             )}
           </div>
           <p className="callout">
@@ -609,6 +724,7 @@ function WheelStage({ view, clockOffset }: { view: HostView; clockOffset: number
         clockOffset={clockOffset}
         landedWedge={landed ? spin.wedge : null}
         onStop={setStoppedAt}
+        onTick={playWheelTick}
         idle
         className="wheel-tv"
       />

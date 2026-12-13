@@ -34,3 +34,9 @@ Publishing is separate from running the workspace; preserve the existing deploym
 The look is an old book about Roman building: parchment, ink, gold leaf, marble blocks and a brass wheel. Keep new screens in that style (see "The look" in README.md).
 
 The fonts (Cinzel, EB Garamond) are files in `client/src/fonts/`, and the paper and marble textures are files in `client/src/textures/`. They are not npm packages or web links. Do not add font packages or change `package.json` or `package-lock.json` for them. Icons are drawn in `client/src/icons.tsx`; do not use emoji.
+
+## Sound and full screen
+
+Only the TV page (`/host`) makes sound. The sound effects are files in `client/src/sounds/`, played with the browser's own Web Audio (`client/src/host/sound.ts`); `client/src/host/soundCues.ts` decides which sound goes with what. No sound package, API key or external service is needed at run time, so do not add one.
+
+Browsers block sound until the page has been clicked, and only go full screen from a click or a key press. That is why the TV page has a **Turn sound on** button and a **Full screen** button (keys **M** and **F**). Inside the workspace's Webview pane full screen may be refused; it works in a browser tab of its own.

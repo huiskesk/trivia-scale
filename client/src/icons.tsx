@@ -27,7 +27,11 @@ export type IconName =
   | 'arrow'
   | 'back'
   | 'dots'
-  | 'fleuron';
+  | 'fleuron'
+  | 'speaker'
+  | 'speaker-off'
+  | 'expand'
+  | 'shrink';
 
 /** A point `radius` from (cx, cy), at `degrees` clockwise from straight up. */
 function polar(cx: number, cy: number, radius: number, degrees: number): [number, number] {
@@ -114,6 +118,9 @@ const MEDAL_STAR = starPath(12, 15.4, 3.5, 1.5);
 
 const stroke = (width: number) =>
   ({ fill: 'none', stroke: 'currentColor', strokeWidth: width, strokeLinecap: 'round', strokeLinejoin: 'round' }) as const;
+
+/** A loudspeaker seen from the side. With waves it is sounding; with a cross it is muted. */
+const SPEAKER = <path d="M2.6 9.1H6.9L12.4 4.4V19.6L6.9 14.9H2.6Z" />;
 
 /** One sword pointing straight up; the challenge mark crosses two of them. */
 const SWORD = (
@@ -303,6 +310,21 @@ const SHAPES: Record<IconName, ReactNode> = {
       <path d="M16.4 12C17.9 9.5 20.6 9.5 22.8 12C20.6 14.5 17.9 14.5 16.4 12Z" />
     </>
   ),
+  // The TV's two tools: sound on, sound off, go full screen, leave full screen.
+  speaker: (
+    <>
+      {SPEAKER}
+      <path d="M15.4 8.7A4.7 4.7 0 0 1 15.4 15.3M18 5.9A8.6 8.6 0 0 1 18 18.1" {...stroke(1.9)} />
+    </>
+  ),
+  'speaker-off': (
+    <>
+      {SPEAKER}
+      <path d="M15.6 8.9L21.8 15.1M21.8 8.9L15.6 15.1" {...stroke(2.3)} />
+    </>
+  ),
+  expand: <path d="M4 9.2V4H9.2M14.8 4H20V9.2M20 14.8V20H14.8M9.2 20H4V14.8" {...stroke(2.2)} />,
+  shrink: <path d="M9.2 4V9.2H4M20 9.2H14.8V4M14.8 20V14.8H20M4 14.8H9.2V20" {...stroke(2.2)} />,
 };
 
 /** An icon as big as the text around it, in the text's color. It is decoration: screen readers skip it. */
