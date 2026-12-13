@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cuesFor } from '../client/src/host/soundCues';
+import { clockTicks, cuesFor } from '../client/src/host/soundCues';
 import type { Game } from '../server/game';
 import { hostView } from '../server/views';
 import type { HostView } from '../shared/types';
@@ -207,5 +207,21 @@ describe('the sounds the TV plays', () => {
     expect(cuesFor(null, tvView(game))).toEqual([]);
     game.rule(game.turn!.readerId, 'correct');
     expect(cuesFor(null, tvView(game))).toEqual([]);
+  });
+});
+
+describe("the answer clock's ticks", () => {
+  it('fall as each of the last five seconds begins, a second apart', () => {
+    expect(clockTicks(100_000)).toEqual([95_000, 96_000, 97_000, 98_000, 99_000]);
+  });
+
+  it('fall when the number on the clock changes', () => {
+    // The clock shows the seconds left, rounded up (see Clock in ui.tsx).
+    const deadline = 100_000;
+    const shown = (time: number) => Math.ceil((deadline - time) / 1000);
+    clockTicks(deadline).forEach((tick, index) => {
+      expect(shown(tick - 1)).toBe(6 - index);
+      expect(shown(tick)).toBe(5 - index);
+    });
   });
 });
