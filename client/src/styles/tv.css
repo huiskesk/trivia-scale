@@ -168,6 +168,57 @@
   white-space: nowrap;
 }
 
+/* The TV's two small tools, sound and full screen: quiet plaques at the end of the bar. */
+.tool-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.3em;
+  height: 2.3em;
+  padding: 0;
+  border: var(--hair) solid var(--line-strong);
+  border-radius: 0.3em;
+  background: linear-gradient(180deg, #fefaee 0%, #eadcbc 100%);
+  box-shadow:
+    inset 0 0 0 0.1em #fefaee,
+    0 0.08em 0 rgba(84, 60, 26, 0.45);
+  color: var(--ink-soft);
+  font-size: calc(var(--u) * 1.45);
+  transition:
+    color 0.15s ease,
+    transform 0.08s ease;
+}
+
+.tool-button:hover {
+  color: var(--ink);
+}
+
+.tool-button:active {
+  transform: translateY(0.06em);
+}
+
+/* Muted: the speaker turns red, so a TV that was muted last time explains its own silence. */
+.tool-button.is-off {
+  color: var(--rubric);
+}
+
+/* "Turn sound on" is brass, because the sound is waiting for this one click. */
+.sound-prompt {
+  flex: none;
+  padding: 0.6em 1em 0.52em;
+  font-size: calc(var(--u) * 1.1);
+  white-space: nowrap;
+}
+
+/* During a game the bar is fuller: the brass button is the size of the other tools, without its words. */
+.sound-prompt.is-compact {
+  width: 2.3em;
+  height: 2.3em;
+  padding: 0;
+  font-size: calc(var(--u) * 1.45);
+}
+
 .mini-qr {
   display: flex;
   flex-direction: column;

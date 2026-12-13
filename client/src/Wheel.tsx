@@ -100,6 +100,8 @@ interface WheelProps {
   landedWedge?: number | null;
   /** Called when a spin finishes, with its startedAt. */
   onStop?: (startedAt: number) => void;
+  /** Called each time a wedge passes the pointer during a spin: the TV clicks. (Not while the wheel drifts or a finger turns it.) */
+  onTick?: () => void;
   /** Lets a finger flick the wheel: called with the strength, from -1 to 1 (negative is counterclockwise). */
   onFlick?: (strength: number) => void;
   /** Called when a drag ends too slowly to count as a flick. */
@@ -109,7 +111,8 @@ interface WheelProps {
   className?: string;
 }
 
-export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, onWeakFlick, idle = false, className }: WheelProps) {
+export function Wheel(props: WheelProps) {
+  const { spin, clockOffset, landedWedge = null, onStop, onTick, onFlick, onWeakFlick, idle = false, className } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const rotorRef = useRef<SVGGElement>(null);
   const pointerRef = useRef<SVGSVGElement>(null);
@@ -118,12 +121,12 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
   const drag = useRef<Drag | null>(null);
   const coasting = useRef<number | null>(null);
   // The latest props, for animation frames that outlive a render.
-  const latest = useRef({ clockOffset, onStop });
-  latest.current = { clockOffset, onStop };
+  const latest = useRef({ clockOffset, onStop, onTick });
+  latest.current = { clockOffset, onStop, onTick };
   const flickable = Boolean(onFlick) && !spin;
 
-  /** Turns the wheel, and flicks the pointer each time a new wedge comes under it. */
-  const turnTo = (value: number) => {
+  /** Turns the wheel, and flicks the pointer each time a new wedge comes under it. In a spin, each flick also clicks. */
+  const turnTo = (value: number, spinning = false) => {
     angle.current = value;
     rotorRef.current?.setAttribute('transform', `rotate(${value.toFixed(2)})`);
     const under = wedgeAt(value);
@@ -133,6 +136,7 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
         duration: 160,
         easing: 'ease-out',
       });
+      if (spinning) latest.current.onTick?.();
     }
   };
 
@@ -175,9 +179,12 @@ export function Wheel({ spin, clockOffset, landedWedge = null, onStop, onFlick, 
     const to = spinEnd(from, spin);
     const startedHere = spin.startedAt - latest.current.clockOffset;
     let frame = 0;
+    // The first step only puts the wheel where the spin has got to. After it, each wedge that passes clicks.
+    let underWay = false;
     const step = () => {
       const progress = Math.min(1, Math.max(0, (Date.now() - startedHere) / spin.duration));
-      turnTo(from + (to - from) * easeOut(progress));
+      turnTo(from + (to - from) * easeOut(progress), underWay);
+      underWay = true;
       if (progress < 1) {
         frame = requestAnimationFrame(step);
         return;

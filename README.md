@@ -4,7 +4,7 @@ This is a multiplayer trivia game meant for in-room competitions.
 
 The TV shows the game, and every player uses their own phone. The full plan is in [Trivia Scale Design Doc.md](Trivia%20Scale%20Design%20Doc.md).
 
-**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. Phones that drop can rejoin.
+**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. Phones that drop can rejoin. The TV plays [sound effects](#sound) and can fill the whole screen.
 
 `data/questions.json` holds 300 questions: 10 for each category and difficulty. They are marked `unreviewed` until a person has checked them. See [Reviewing the questions](#reviewing-the-questions).
 
@@ -48,6 +48,8 @@ If fewer than two players are left in a game, it goes back to the lobby.
 1. In Replit, choose **Create App → Import from GitHub** and pick this repository.
 2. Press **Run**. Replit starts the game server with `npm run dev`, on port 5000.
 3. Open the TV screen: in the Webview, add `/host` to the address, or open the address in a new browser tab and add `/host`. Mirror that tab to the TV with AirPlay (or use an HDMI cable).
+   - Click the brass **Turn sound on** button (the TV page is silent until someone clicks it).
+   - Click the **Full screen** button next to it, or press **F**, so the game fills the screen. This works best in a browser tab of its own, not in the Webview.
 4. Each player scans the QR code on the TV with their phone camera, types their name and taps **Join the game**. The phone remembers the name for next time.
 5. When everyone is in, click **Start game** on the TV, or tap **Start the game** on any player's phone.
 
@@ -79,7 +81,7 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-62 tests check the rules:
+71 tests check the rules:
 
 - Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
@@ -90,6 +92,7 @@ npm test
 - Leaving and rejoining mid-game.
 - No question is asked twice, and the 300 questions are in the right format.
 - Only the reader's phone is ever sent the question.
+- Which sound the TV plays for each thing that happens, and when it stays quiet.
 
 Some tests start the real server, connect a TV and phones, and play a whole game to the top, and a challenge from one tower to another.
 
@@ -99,7 +102,8 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 
 ### Play-test with a TV and three phones
 
-- [ ] Three phones scan the QR code, type their names and join. Each one gets a lane on the TV, where their tower will grow.
+- [ ] On the TV page, click **Turn sound on**, then the **Full screen** button (or press **F**). The game fills the screen. **Esc** or **F** goes back.
+- [ ] Three phones scan the QR code, type their names and join. Each one gets a lane on the TV, where their tower will grow, and a harp note.
 - [ ] **Start game** on the TV, or on a phone after "Yes, start", puts the lanes in a random turn order.
 - [ ] The player who is up sees the wheel on their phone. A slow drag says "Faster!". A real flick spins it, and the TV shows the same spin. **Just spin it for me** works too.
 - [ ] Nobody gets the same category two turns in a row.
@@ -107,7 +111,8 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 - [ ] **Family's Choice:** the other phones vote. The TV shows who has voted, but not what they voted, and a 15-second clock.
 - [ ] Only the reader's phone shows the question and the answer.
 - [ ] **Correct** drops a block of 1, 2 or 3 steps onto the player's tower, in the color of the category. **Not quite** adds nothing. **Skip: bad question** deals a new question.
-- [ ] If nobody taps anything for 30 seconds, the TV says "Time's up!" and waits for the reader.
+- [ ] If nobody taps anything for 30 seconds, the TV says "Time's up!" and waits for the reader. The clock ticks through its last 5 seconds, then a gong sounds.
+- [ ] The wheel clicks as it spins. A right answer and a wrong answer each have their own sound. Phones stay silent. The speaker button on the TV (or **M**) mutes it all.
 - [ ] Lock a phone or close its tab mid-game. The TV marks the player offline. Unlock the phone, or rescan the small **Rejoin** code on the TV and tap your name, and the player is back in their seat.
 - [ ] **Challenge:** once another tower is taller than yours, the **Challenge** button under your wheel lights up. Tap it, pick a block and tap **Challenge!** The TV shows who challenges whom, and for which block.
 - [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, your challenge mark (the gold diamond) goes hollow, and on your next turn the **Challenge** button is gone.
@@ -128,6 +133,9 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 | The colors and icons of the categories (wedges and blocks) | `client/src/ui.tsx` |
 | How each icon is drawn | `client/src/icons.tsx` |
 | The colors, fonts and background of every screen | `client/src/styles/theme.css` |
+| A sound | Replace its file in `client/src/sounds/` (keep the file's name) |
+| How loud each sound is | `SOUNDS` in `client/src/host/sound.ts` |
+| When each sound plays (or to switch one off) | `cuesFor` in `client/src/host/soundCues.ts` |
 
 Restart the game server after editing (in Replit, press Stop, then Run).
 
@@ -150,7 +158,40 @@ The held-back set is small. If the reviewer uses up a category's held-back quest
 - **The towers, on the left.** Each player has a lane, in turn order. Their blocks stack up from the floor toward the gold line at step 16, and a token with their initials stands on top with the tower's height. Each block is marble in the color of its category, carries the category's icon, and is 1, 2 or 3 steps tall. The scale beside the towers is in Roman numerals. Under each lane are the player's name, a tag (**Up**, **Reads**, **Defends**, **Offline** or **Away**) and the challenges they have left.
 - **While a question is live,** a dashed outline on the tower shows the block the player is going for. A right answer drops the block into it. In a challenge, the block at stake has a gold ring round it on the other tower, and flies across if the challenger is right.
 - **The stage, on the right.** It shows what is happening now: the QR code to join, the wheel, the Player's Choice and Family's Choice boards, the blocks to pick from, the answer clock, the challenge, the answer, and the winner, whose token is crowned with laurel.
-- **The bar at the top of the stage** shows the turn number (in Roman numerals), the small **Rejoin** code and **End game**.
+- **The bar at the top of the stage** shows the turn number (in Roman numerals), the **Sound** and **Full screen** buttons, **End game** and the small **Rejoin** code.
+
+### Full screen
+
+The **Full screen** button (four corners) makes the game fill the whole screen, with no tabs and no address bar. The **F** key does the same. **Esc**, **F** or the button goes back.
+
+- A browser only goes full screen from a click or a key press, so the game can't do it by itself.
+- **End game** asks "are you sure?" in a box of the browser's own. Some browsers leave full screen to show it. Press **F** to go back.
+- An iPhone can't do this, so it shows no button. Inside Replit's Webview the button may be missing or do nothing: open the TV page in a browser tab of its own.
+- The browser's own full screen (the green button on a Mac) is a different thing: it usually keeps the tabs and the address bar. The game's button hides them.
+
+## Sound
+
+Only the TV makes sound. The phones stay silent.
+
+| When | Sound | File |
+| --- | --- | --- |
+| Someone joins in the lobby | One harp note | `player-joins.mp3` |
+| The wheel spins | A wooden click as the wedges pass the pointer | `wheel-tick.wav` |
+| The last 5 seconds of the answer clock | A clock tick each second | `clock-tick.wav` |
+| Time runs out | A small bronze gong | `time-up.mp3` |
+| A right answer | A harp with a soft horn note | `right-answer.mp3` |
+| A wrong answer | Two plucked cello notes, falling | `wrong-answer.mp3` |
+| A challenge begins | A timpani roll into a horn chord | `challenge.mp3` |
+| A challenge is won | A soft whoosh as the block flies across | `block-flies.mp3` |
+| A challenge is lost | A sword glancing off a shield, as the block is kept | `block-kept.mp3` |
+| Someone wins | Polite applause | `winner.mp3` |
+
+The start of a game and the wheel coming to rest are silent on purpose.
+
+- **One click first.** Browsers keep a page silent until someone has clicked it or pressed a key on it. Until then the TV page shows a brass **Turn sound on** button (during a game, a brass speaker). A click anywhere on the TV page turns the sound on, and so does **Start game**. If the game is started from a phone, someone still has to click the TV page once.
+- **Mute.** The speaker button at the top of the stage, or the **M** key, turns the sound off and on. The TV page remembers this on that computer. A muted speaker is red.
+- **Volume** is the computer's or the TV's own volume.
+- The files are in `client/src/sounds/`. They were made with ElevenLabs' sound effects generator. The game needs no key and no internet connection to play them.
 
 ## The look
 
@@ -171,12 +212,14 @@ client/              React front end (built with Vite)
   src/Wheel.tsx      the category wheel, on the TV and on the phone of the player who is up
   src/ui.tsx         parts every screen uses: blocks, tokens, category colors, the backdrop, confetti
   src/icons.tsx      the game's own icons
-  src/host/          the TV screen: the towers (Towers.tsx) and the stage (HostApp.tsx)
+  src/host/          the TV screen: the towers (Towers.tsx) and the stage (HostApp.tsx),
+                     its sound (sound.ts plays, soundCues.ts decides what and when) and fullscreen.ts
   src/play/          the phone screen: name entry, the wheel, the challenge picker, the votes,
                      the reader's view, the towers and the menu
   src/styles/        theme.css (every screen), tv.css and phone.css
   src/fonts/         the two fonts and their licenses
   src/textures/      the paper grain and the marble veins
+  src/sounds/        the sound effects
 server/
   game.ts            the rules: turn order, the wheel, votes, reader, blocks, challenges, ruling, leaving, winner
   questions.ts       checks the question file and deals the questions
@@ -203,6 +246,6 @@ These come in later phases of the design doc:
 - **Phase 2:** Back/Doubt bets, chips and cash-in, Double Down, the streak bonus.
 - **Phase 3:** the Summit Question, the full game-over screen, pausing when a key player drops, the host control panel, saved snapshots. For now, the first tower to reach the top wins.
 - **Phase 4:** AI-generated, fact-checked questions, and keeping track of which questions each family has already heard. The review page and the held-back set exist now, in a simple form.
-- **Phase 5:** sound, team mode and the question-text-on-TV setting.
+- **Phase 5:** music, team mode and the question-text-on-TV setting. The sound effects exist now.
 
 Towers of blocks and challenges are not in the design doc. They were added after play-testing. In the design doc a player only ever risks their own progress; a challenge changes that, since it can take a block from another player.
