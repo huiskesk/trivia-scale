@@ -352,11 +352,11 @@ export function playWheelClicks(times: number[]): () => void {
 /**
  * Call whenever the game changes. It keeps the sound line open for the next ten minutes.
  *
- * A browser stops sending sound to the speakers after a stretch of silence, and so do wireless
- * speakers and TVs. Waking them takes a moment, so the next sound would start late or lose its
- * first instant. While a game is on, a hush far too quiet to hear plays between the sounds, and
- * the line never goes to sleep. It stops ten minutes after the game last changed, or when the
- * sound is muted, so an idle TV page lets the computer rest.
+ * After a stretch of silence a browser can stop sending sound to the speakers, and a wireless
+ * speaker or a TV can stop listening. Waking them takes a moment, so the next sound would start
+ * late or lose its first instant. While a game is on, a hush far too quiet to hear plays between
+ * the sounds, to keep the line from going to sleep. It stops ten minutes after the game last
+ * changed, or when the sound is muted, so an idle TV page lets the computer rest.
  */
 export function keepSoundAwake(): void {
   awakeUntil = Date.now() + STAY_AWAKE;

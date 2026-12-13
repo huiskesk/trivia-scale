@@ -200,7 +200,7 @@ The start of a game and the wheel coming to rest are silent on purpose.
 
 - **The clicks and the ticks are set up ahead of time.** A spin is known in full the moment it starts, and so is the clock's last five seconds. The TV page works out the moment of every click and tick, and hands each one to the browser's own sound clock about a second early. That clock keeps perfect time, so the clicks and ticks fall evenly even when the picture stutters.
 - **The wheel's clicks follow the wheel.** A hard spin starts as a quick, even rattle, and the pace only ever slows down. Once the wheel is slow enough, each click falls exactly as a wedge passes the pointer.
-- **The sound line stays open.** Browsers, wireless speakers and TVs stop listening after a stretch of silence. The next sound then starts late, or loses its first instant. So while a game is on, the TV page plays a hush between the sounds that is far too quiet to hear, and the line never goes to sleep. The hush stops when the sound is muted, and ten minutes after the game last changed, so an idle TV page lets the computer rest.
+- **The sound line stays open.** After a stretch of silence, a browser, a wireless speaker or a TV can stop listening. The next sound then starts late, or loses its first instant. So while a game is on, the TV page plays a hush between the sounds that is far too quiet to hear, to keep the line from going to sleep. The hush stops when the sound is muted, and ten minutes after the game last changed, so an idle TV page lets the computer rest.
 - **Every screen follows the server's clock.** Each message from the server carries its time. A screen keeps the best of its recent measurements, so a countdown doesn't jump when one message arrives late.
 
 ### Sound over AirPlay
