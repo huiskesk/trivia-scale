@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, DIFFICULTIES, FAMILYS_CHOICE, PLAYERS_CHOICE, WHEEL, type Category } from '../shared/config';
+import type { Game } from '../server/game';
+import { QuestionHistory } from '../server/history';
 import {
   giveTower,
+  heardEarlier,
   newGame,
   playTurn,
   playUntilWedge,
   questions,
+  questionsIn,
   spinToCategory,
   spinWheel,
   startedGame,
@@ -673,3 +677,253 @@ describe('the reviewer', () => {
     expect(game.turn!.question).toMatchObject({ category: 'Philosophy', difficulty: 'medium', reserved: true });
   });
 });
+
+/** Plays `count` turns that all end with a wrong answer, so the game never finishes. Returns the question ids asked. */
+function playWrongTurns(game: Game, count: number): string[] {
+  const asked: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const turn = game.turn!;
+    spinToCategory(game);
+    game.chooseDifficulty(turn.playerId, DIFFICULTIES[i % 3]);
+    asked.push(game.turn!.question!.id);
+    game.rule(turn.readerId, 'wrong');
+    vi.advanceTimersByTime(7_000);
+  }
+  return asked;
+}
+
+/**
+ * The player who is up challenges for a Philosophy block of medium difficulty, which fixes the
+ * category and difficulty of the question. Returns that question.
+ */
+function challengeForPhilosophy(game: Game) {
+  const challenger = game.seatById(game.turn!.playerId)!;
+  const target = game.seats.find((seat) => seat !== challenger && seat.blocks.length > 0) ??
+    game.seats.filter((seat) => seat !== challenger).at(-1)!;
+  if (target.blocks.length === 0) giveTower(game, target.id, [['Philosophy', 'medium']]);
+  const result = game.challenge(challenger.id, target.id, target.blocks[0].id);
+  if (!result.ok) throw new Error(result.error);
+  return game.turn!.question!;
+}
+
+describe('questions the players have heard before', () => {
+  const open = questionsIn('Philosophy', 'medium', false);
+  const heldBack = questionsIn('Philosophy', 'medium', true);
+
+  it('asks nothing in the next game that was asked in the last one', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben'], 2);
+    const first = playWrongTurns(game, 40);
+    game.backToLobby();
+    expect(game.start().ok).toBe(true);
+    const second = playWrongTurns(game, 40);
+    expect(new Set([...first, ...second]).size).toBe(80);
+    // A third game, started straight from the finished screen of the second, remembers both.
+    game.backToLobby();
+    game.start();
+    const third = playWrongTurns(game, 40);
+    expect(new Set([...first, ...second, ...third]).size).toBe(120);
+  });
+
+  it('asks the one question in a category that nobody playing has heard', () => {
+    const [unheard, ...rest] = open;
+    const game = startedGame(['Ann', 'Ben', 'Cara'], 4, {}, null, heardEarlier(['Ann'], rest));
+    expect(challengeForPhilosophy(game).id).toBe(unheard.id);
+  });
+
+  it('goes by who is playing: a question is new again for players who have not heard it', () => {
+    const [onlyZedHeard, ...rest] = open;
+    const history = () => heardEarlier(['Zed'], [onlyZedHeard], heardEarlier(['Ann'], rest));
+    // Zed is not playing, so the question he heard is new to this table.
+    const without = startedGame(['Ann', 'Ben', 'Cara'], 4, {}, null, history());
+    expect(challengeForPhilosophy(without).id).toBe(onlyZedHeard.id);
+    // With Zed playing, every open question has been heard by someone, so a held-back one is borrowed.
+    const withZed = startedGame(['Ann', 'Ben', 'Zed'], 4, {}, null, history());
+    expect(challengeForPhilosophy(withZed).reserved).toBe(true);
+  });
+
+  it('borrows a held-back question when the players have heard the rest of the category', () => {
+    const game = startedGame(['Ann', 'Ben', 'Cara'], 4, {}, null, heardEarlier(['Ben'], open));
+    const question = challengeForPhilosophy(game);
+    expect(question).toMatchObject({ category: 'Philosophy', difficulty: 'medium', reserved: true });
+  });
+
+  it('brings back the question heard longest ago when the category has nothing new, staying in the category', () => {
+    // Everyone heard the held-back ones first, then the open ones in this order.
+    const order = [open[3], open[0], open[2], open[1], ...open.slice(4)];
+    const history = heardEarlier(['Ann', 'Ben', 'Cara'], [...heldBack, ...order]);
+    const game = startedGame(['Ann', 'Ben', 'Cara'], 4, {}, null, history);
+    expect(challengeForPhilosophy(game).id).toBe(order[0].id);
+    game.rule(game.turn!.readerId, 'wrong');
+    vi.advanceTimersByTime(7_000);
+    // The next player challenges for the same block: the next oldest comes back.
+    expect(challengeForPhilosophy(game).id).toBe(order[1].id);
+  });
+
+  it('gives the reviewer a held-back question they have heard rather than one they have reviewed', () => {
+    const history = heardEarlier(['Kevin', 'Ann'], [heldBack[1], heldBack[0], ...heldBack.slice(2)]);
+    const game = startedGame(['Kevin', 'Ann', 'Ben'], 5, {}, 'Kevin', history);
+    while (game.seatById(game.turn!.playerId)!.name !== 'Kevin') playTurn(game, 'easy', 'wrong');
+    expect(challengeForPhilosophy(game).id).toBe(heldBack[1].id);
+  });
+
+  it('notes each question with who was playing, who answered and how the reader ruled', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const started = Date.now();
+    vi.advanceTimersByTime(60_000);
+    const turn = game.turn!;
+    const playerName = game.seatById(turn.playerId)!.name;
+    spinToCategory(game);
+    game.chooseDifficulty(turn.playerId, 'medium');
+    const skipped = game.turn!.question!;
+    expect(game.history.entries).toHaveLength(1);
+    expect(game.history.entries[0]).toMatchObject({ id: skipped.id, game: started, askedTo: playerName, result: null });
+    expect(game.history.entries[0].at).toBeGreaterThan(started);
+    expect([...game.history.entries[0].heardBy].sort()).toEqual(['Ann', 'Ben', 'Kevin']);
+
+    game.rule(turn.readerId, 'skip');
+    const second = game.turn!.question!;
+    expect(game.history.entries.map((entry) => [entry.id, entry.result])).toEqual([
+      [skipped.id, 'skip'],
+      [second.id, null],
+    ]);
+    game.rule(turn.readerId, 'correct');
+    expect(game.history.entries[1].result).toBe('correct');
+    vi.advanceTimersByTime(7_000);
+
+    playTurn(game, 'easy', 'wrong');
+    expect(game.history.entries).toHaveLength(3);
+    expect(game.history.entries[2].result).toBe('wrong');
+
+    // A question that was on the table when the game was ended still counts as heard, with no ruling.
+    const next = game.turn!;
+    spinToCategory(game);
+    game.chooseDifficulty(next.playerId, 'hard');
+    game.backToLobby();
+    expect(game.history.entries).toHaveLength(4);
+    expect(game.history.entries[3].result).toBeNull();
+  });
+
+  it('does not count a player who has left the game as having heard the questions asked meanwhile', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben', 'Cara']);
+    const turn = game.turn!;
+    const leaver = game.seats.find((seat) => seat.id !== turn.playerId && seat.id !== turn.readerId)!;
+    game.leave(leaver.id);
+    playTurn(game, 'easy', 'wrong');
+    const stayed = game.seats.filter((seat) => seat !== leaver).map((seat) => seat.name);
+    expect([...game.history.entries[0].heardBy].sort()).toEqual([...stayed].sort());
+    expect(game.history.lastHeard(game.history.entries[0].id, [leaver.name])).toBeNull();
+
+    game.rejoin(leaver.id);
+    playTurn(game, 'easy', 'wrong');
+    expect(game.history.entries[1].heardBy).toHaveLength(4);
+  });
+
+  it('keeps a skipped question out of the games that follow', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben'], 6);
+    const turn = game.turn!;
+    spinToCategory(game);
+    game.chooseDifficulty(turn.playerId, 'easy');
+    const skipped = game.turn!.question!.id;
+    game.rule(turn.readerId, 'skip');
+    game.rule(turn.readerId, 'wrong');
+    vi.advanceTimersByTime(7_000);
+    for (let round = 0; round < 3; round++) {
+      game.backToLobby();
+      game.start();
+      expect(playWrongTurns(game, 60)).not.toContain(skipped);
+    }
+  });
+});
+
+describe('the wheel and questions heard before', () => {
+  /** Where the wheel lands on the first spin of `count` new games. */
+  function firstSpins(game: Game, count: number): Map<string, number> {
+    const landed = new Map<string, number>();
+    for (let i = 0; i < count; i++) {
+      if (game.phase !== 'lobby') game.backToLobby();
+      game.start();
+      spinWheel(game);
+      const wedge = game.turn!.wedge!;
+      landed.set(wedge, (landed.get(wedge) ?? 0) + 1);
+    }
+    return landed;
+  }
+  const everyHard = (category: Category) => questionsIn(category, 'hard', false);
+
+  it('lands on every wedge about equally when nothing has been heard', () => {
+    const landed = firstSpins(newGameWith(['Ann', 'Ben'], new QuestionHistory()), 1200);
+    expect([...landed.keys()].sort()).toEqual([...WHEEL].sort());
+    for (const count of landed.values()) {
+      expect(count).toBeGreaterThan(60);
+      expect(count).toBeLessThan(140);
+    }
+  });
+
+  it('passes over a category the players have used up at some difficulty, and keeps the Choice wedges as likely as ever', () => {
+    const game = newGameWith(['Ann', 'Ben'], heardEarlier(['Ann'], everyHard('History')));
+    const landed = firstSpins(game, 1200);
+    expect(landed.has('History')).toBe(false);
+    expect([...landed.keys()].sort()).toEqual(WHEEL.filter((wedge) => wedge !== 'History').sort());
+    // Two wedges of twelve: 200 of 1200 spins on a fair wheel.
+    const choice = (landed.get(PLAYERS_CHOICE) ?? 0) + (landed.get(FAMILYS_CHOICE) ?? 0);
+    expect(choice).toBeGreaterThan(160);
+    expect(choice).toBeLessThan(240);
+  });
+
+  it('still lands on that category for players who have not heard its questions', () => {
+    const game = newGameWith(['Ben', 'Cara'], heardEarlier(['Ann'], everyHard('History')));
+    expect(firstSpins(game, 600).get('History')).toBeGreaterThan(20);
+  });
+
+  it('does not let the last category with new questions take over: it comes up three times as often, no more', () => {
+    const allButScience = CATEGORIES.filter((category) => category !== 'Science').flatMap(everyHard);
+    const game = newGameWith(['Ann', 'Ben'], heardEarlier(['Ann', 'Ben'], allButScience));
+    const landed = firstSpins(game, 1200);
+    // One wedge of twelve is 100 of 1200 spins; three times that is 300.
+    expect(landed.get('Science')).toBeGreaterThan(250);
+    expect(landed.get('Science')).toBeLessThan(350);
+    expect([...landed.keys()].sort()).toEqual([...WHEEL].sort());
+  });
+
+  it('is a fair wheel again once every category is used up at some difficulty', () => {
+    const game = newGameWith(['Ann', 'Ben'], heardEarlier(['Ann'], CATEGORIES.flatMap(everyHard)));
+    const landed = firstSpins(game, 1200);
+    expect([...landed.keys()].sort()).toEqual([...WHEEL].sort());
+    for (const count of landed.values()) {
+      expect(count).toBeGreaterThan(60);
+      expect(count).toBeLessThan(140);
+    }
+  });
+
+  it('goes by the held-back questions when the reviewer spins', () => {
+    // Kevin has heard every held-back Hard History question; the questions for Ann's turns are untouched.
+    const history = heardEarlier(['Kevin'], questionsIn('History', 'hard', true));
+    const game = newGame(11, [], {}, 'Kevin', history);
+    for (const name of ['Kevin', 'Ann']) game.setConnected((game.join(name) as { seat: { id: string } }).seat.id, true);
+    const landedOnHistory = { Kevin: 0, Ann: 0 };
+    const spins = { Kevin: 0, Ann: 0 };
+    for (let i = 0; i < 600; i++) {
+      if (game.phase !== 'lobby') game.backToLobby();
+      game.start();
+      const name = game.seatById(game.turn!.playerId)!.name as 'Kevin' | 'Ann';
+      spinWheel(game);
+      spins[name] += 1;
+      if (game.turn!.wedge === 'History') landedOnHistory[name] += 1;
+    }
+    expect(spins.Kevin).toBeGreaterThan(200);
+    expect(spins.Ann).toBeGreaterThan(200);
+    expect(landedOnHistory.Kevin).toBe(0);
+    expect(landedOnHistory.Ann).toBeGreaterThan(10);
+  });
+});
+
+/** A game in the lobby with these players seated, and this history. */
+function newGameWith(names: string[], history: QuestionHistory, seed = 11): Game {
+  const game = newGame(seed, [], {}, null, history);
+  for (const name of names) {
+    const joined = game.join(name);
+    if (!joined.ok) throw new Error(`Could not join ${name}`);
+    game.setConnected(joined.seat.id, true);
+  }
+  return game;
+}

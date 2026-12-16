@@ -4,14 +4,14 @@ This is a multiplayer trivia game meant for in-room competitions.
 
 The TV shows the game, and every player uses their own phone. The full plan is in [Trivia Scale Design Doc.md](Trivia%20Scale%20Design%20Doc.md).
 
-**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. Phones that drop can rejoin. The TV plays [sound effects](#sound) and can fill the whole screen.
+**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. Phones that drop can rejoin. The TV plays [sound effects](#sound) and can fill the whole screen. From one game to the next, [nobody is asked a question they have heard](#no-repeats) while there are new ones.
 
 `data/questions.json` holds 300 questions: 10 for each category and difficulty. They are marked `unreviewed` until a person has checked them. See [Reviewing the questions](#reviewing-the-questions).
 
 ## How a turn works
 
 1. **Spin.** The player who is up swipes the wheel round on their phone and lets go. A harder flick spins longer. **Just spin it for me** spins it for them. The TV shows the same spin. (Or they can [challenge](#challenges) instead of spinning.)
-2. **Category.** The wheel never lands on the category the player had last turn. Two wedges are special:
+2. **Category.** The wheel never lands on the category the player had last turn, and it mostly passes over a category whose questions the players have [used up](#no-repeats). Two wedges are special:
    - **Player's Choice:** the player picks the category on their phone.
    - **Family's Choice:** everyone else votes on their phone. Most votes wins, and a tie is settled at random. The vote closes once everyone has voted, or after 15 seconds.
 3. **Block.** The player picks an Easy, Medium or Hard block: 1, 2 or 3 steps tall.
@@ -42,6 +42,20 @@ The **⋯** button at the top of every phone opens a menu:
 - **Play again** appears once someone has won. Everyone goes back to the lobby for a new game.
 
 If fewer than two players are left in a game, it goes back to the lobby.
+
+## No repeats
+
+The game keeps a list of every question it asks: which one, when, who was playing, who had to answer, and how the reader ruled. It uses the list so that nobody is asked a question they have heard before.
+
+- **Who has heard a question:** everyone who was playing when it was asked. Players are told apart by name, so join under the same name every time. Capitals don't matter.
+- **New questions first.** A turn gets a question that nobody now playing has heard. When the players have heard all of a category at one difficulty, a turn borrows one of the [held-back questions](#reviewing-the-questions) for that category and difficulty.
+- **Then the oldest.** Once nothing new is left there, the question the players heard longest ago comes back. The question always matches the category and the difficulty that were picked.
+- **The wheel helps.** It mostly passes over a category that has run out of new questions at some difficulty, as long as another category still has them at every difficulty. No category comes up more than three times as often as it would on a fair wheel, and Player's Choice and Family's Choice come up as often as ever.
+- **A skipped question** is not asked again until the game server restarts.
+
+**The list lives in the server's memory.** It lasts from game to game for as long as the server keeps running. Restarting the server, or publishing a new version, clears it: every question counts as new again. Keeping the list across restarts is the next step.
+
+**300 questions do not last long.** A game with four players asks about 50. In a simulated run of games with the same four players, a question came back about once in the third game, 4 times in the fourth and 11 times in the fifth. From the sixth game on, about every other question had been heard before. When everyone mostly picks Hard, the 100 Hard questions are used up during the fourth game. A bigger pile of questions is the cure.
 
 ## Run it on Replit
 
@@ -81,22 +95,24 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-90 tests check the rules:
+118 tests check the rules:
 
 - Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
 - Player's Choice and Family's Choice. Votes stay secret until the vote closes.
 - Towers: each right answer adds a block in the category asked, bigger for harder questions.
 - Challenges: one each, who can be challenged, what a right and a wrong answer do, and who reads.
-- The reviewer is only asked the held-back questions, and nobody else ever gets them.
+- The reviewer is only asked the held-back questions. The others get one only when they have heard the rest of that category.
 - Leaving and rejoining mid-game.
-- No question is asked twice, and the 300 questions are in the right format.
+- No question is asked twice in a game, and the 300 questions are in the right format.
+- No repeats from game to game: a question nobody playing has heard comes first, then the one heard longest ago. It goes by who is playing, and a player who has left the game hears nothing.
+- The wheel passes over a category the players have used up, without letting the last fresh category take over.
 - Only the reader's phone is ever sent the question.
 - Which sound the TV plays for each thing that happens, and when it stays quiet.
 - When the wheel clicks: the clicks only ever slow down, and each one falls as a wedge passes the pointer.
 - When the clock ticks, and how each screen keeps its countdown in step with the server.
 
-Some tests start the real server, connect a TV and phones, and play a whole game to the top, and a challenge from one tower to another.
+Some tests start the real server, connect a TV and phones, and play a whole game to the top, two games in a row without a repeated question, and a challenge from one tower to another.
 
 ### Try it on one computer
 
@@ -132,6 +148,7 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 | How tall a tower must be to win, block sizes, timers (spin, vote, answer), player limits | `shared/config.ts` |
 | How many challenges each player gets (1 now) | `challengesPerGame` in `shared/config.ts` (0 turns challenges off) |
 | The wheel's wedges and their order | `WHEEL` in `shared/config.ts` |
+| How strongly the wheel favors categories with new questions | `MOST_OFTEN` in `server/game.ts` (1 is a fair wheel) |
 | The colors and icons of the categories (wedges and blocks) | `client/src/ui.tsx` |
 | How each icon is drawn | `client/src/icons.tsx` |
 | The colors, fonts and background of every screen | `client/src/styles/theme.css` |
@@ -147,14 +164,14 @@ Restart the game server after editing (in Replit, press Stop, then Run).
 One player can review the questions and still play. `data/family.json` names that player as the `reviewer` (Kevin, for now).
 
 - **225 questions are for review.** The reviewer reads them on the review page: a private page in Claude called **Trivia Scale · Question review**. For each question they choose Keep, Fix or Cut, say whether it felt too easy or too hard, and can add tags and a note. The page saves this feedback, and it steers the next round of questions.
-- **75 questions are held back.** They have `"reserved": true` in `data/questions.json`: 2 or 3 for each category and difficulty. They are not on the review page. In a game, the reviewer's own turns get only these questions, and nobody else is ever asked them. So the reviewer is never asked a question they have reviewed.
+- **75 questions are held back.** They have `"reserved": true` in `data/questions.json`: 2 or 3 for each category and difficulty. They are not on the review page. In a game, the reviewer's own turns get only these questions. So the reviewer is never asked a question they have reviewed. The other players get a held-back question only when they have heard every other question in that category and difficulty.
 
 For this to work:
 
 - The reviewer joins the game under the same name as in `data/family.json`.
 - The reviewer does not read the reserved questions in `data/questions.json`.
 
-The held-back set is small. If the reviewer uses up a category's held-back questions at one difficulty in a game, they get a held-back question from another category. Questions also come back in later games, so after several game nights the reviewer will have heard most of the 75.
+The held-back set is small, so it runs out of [new questions](#no-repeats) first. Once the reviewer has heard a category's 2 or 3 held-back questions at one difficulty, the one heard longest ago comes back. If all of them come up in a single game, the reviewer gets a held-back question from another category instead. After three or four game nights the reviewer will have heard most of the 75.
 
 ## The TV screen
 
@@ -244,7 +261,8 @@ client/              React front end (built with Vite)
   src/sounds/        the sound effects
 server/
   game.ts            the rules: turn order, the wheel, votes, reader, blocks, challenges, ruling, leaving, winner
-  questions.ts       checks the question file and deals the questions
+  questions.ts       checks the question file and deals the questions: new ones first, then the one heard longest ago
+  history.ts         the list of every question asked, and who was playing to hear it
   views.ts           what each screen may see (the question goes only to the reader)
   app.ts             the web server and the live connection to every screen
   index.ts           starts the server
@@ -267,7 +285,7 @@ These come in later phases of the design doc:
 
 - **Phase 2:** Back/Doubt bets, chips and cash-in, Double Down, the streak bonus.
 - **Phase 3:** the Summit Question, the full game-over screen, pausing when a key player drops, the host control panel, saved snapshots. For now, the first tower to reach the top wins.
-- **Phase 4:** AI-generated, fact-checked questions, and keeping track of which questions each family has already heard. The review page and the held-back set exist now, in a simple form.
+- **Phase 4:** AI-generated, fact-checked questions, and a list of heard questions that survives a restart. The review page, the held-back set and the [list of heard questions](#no-repeats) exist now, in a simple form.
 - **Phase 5:** music, team mode and the question-text-on-TV setting. The sound effects exist now.
 
 Towers of blocks and challenges are not in the design doc. They were added after play-testing. In the design doc a player only ever risks their own progress; a challenge changes that, since it can take a block from another player.

@@ -15,6 +15,8 @@ import {
   type Wedge,
 } from '../shared/config';
 import type { Block, ChallengeInfo, Phase, Question, Ruling, SpinInfo } from '../shared/types';
+import { nameKey } from './family';
+import { QuestionHistory, type AskedQuestion } from './history';
 import { QuestionDeck } from './questions';
 
 /**
@@ -27,6 +29,12 @@ const MAX_NAME_LENGTH = 16;
 
 /** A game needs two players: one to answer and one to read. */
 const FEWEST_TO_PLAY = 2;
+
+/**
+ * The wheel favors categories that still have new questions. This caps the favor: no category
+ * comes up more than this many times as often as it would on a fair wheel.
+ */
+const MOST_OFTEN = 3;
 
 export interface Seat {
   id: string;
@@ -89,6 +97,8 @@ export interface GameOptions {
   family?: string[];
   /** The player who reviews the questions. Their turns draw only from the reserved questions. */
   reviewer?: string | null;
+  /** The questions asked so far and who heard them. Left out, nobody has heard anything yet. */
+  history?: QuestionHistory;
   settings?: Partial<Settings>;
   /** Random numbers in [0, 1). Tests pass a seeded one. */
   random?: () => number;
@@ -107,6 +117,8 @@ export class Game {
   seats: Seat[] = [];
   turn: Turn | null = null;
   winnerId: string | null = null;
+  /** Every question asked, in this game and the ones before it, and who was playing at the time. */
+  readonly history: QuestionHistory;
 
   private readonly deck: QuestionDeck;
   private readonly family: string[];
@@ -117,6 +129,10 @@ export class Game {
   /** The seat of the player who is up. */
   private turnIndex = 0;
   private turnCount = 0;
+  /** When the current game started (ms since 1970). */
+  private gameStartedAt = 0;
+  /** The history entry of the question on the table, so the reader's ruling can be added to it. */
+  private asked: AskedQuestion | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Timers that give up a lobby seat whose phone has been gone too long, by seat id. */
   private readonly dropTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -124,7 +140,8 @@ export class Game {
   constructor(options: GameOptions) {
     this.settings = { ...DEFAULT_SETTINGS, ...options.settings };
     this.random = options.random ?? Math.random;
-    this.deck = new QuestionDeck(options.questions, this.random);
+    this.history = options.history ?? new QuestionHistory();
+    this.deck = new QuestionDeck(options.questions, this.random, (id) => this.history.lastHeard(id, this.table()));
     this.family = uniqueNames(options.family ?? []);
     this.reviewer = cleanName(options.reviewer) || null;
     this.onChange = options.onChange ?? (() => {});
@@ -263,6 +280,7 @@ export class Game {
     this.winnerId = null;
     this.turnIndex = 0;
     this.turnCount = 0;
+    this.gameStartedAt = Date.now();
     this.log(`Game started. Turn order: ${this.seats.map((seat) => seat.name).join(', ')}`);
     this.beginTurn();
     return OK;
@@ -371,6 +389,7 @@ export class Game {
 
     if (ruling === 'skip') {
       // Throw out the bad question and deal another. (Phase 4 sends these to the review queue.)
+      if (this.asked) this.asked.result = 'skip';
       this.deck.skip(turn.question.id);
       this.log(`Reader skipped question ${turn.question.id}: flagged as a bad question`);
       this.dealQuestion();
@@ -379,6 +398,7 @@ export class Game {
 
     const player = this.seatById(turn.playerId);
     if (!player) return fail('The player who is up is no longer in the game.');
+    if (this.asked) this.asked.result = ruling;
     const from = player.step;
     if (turn.challenge) {
       this.settleChallenge(player, turn.challenge, ruling);
@@ -477,18 +497,27 @@ export class Game {
   }
 
   /**
-   * A random wedge, never the category the player had on their previous turn. Categories that
-   * have run out of fresh questions are left out, unless every category has.
+   * A random wedge, never the category the player had on their previous turn. A category that has
+   * run out of new questions at some difficulty mostly gives way to one that still has them at
+   * every difficulty. The two Choice wedges come up as often as ever.
    */
   private pickWedge(player: Seat): number {
     const allowed = WHEEL.map((_, index) => index).filter((index) => WHEEL[index] !== player.lastCategory);
-    const stocked = allowed.filter((index) => {
+    const landed = allowed[Math.floor(this.random() * allowed.length)];
+    if (!isCategory(WHEEL[landed])) return landed;
+
+    const reviewer = this.isReviewer(player);
+    const categories = allowed.filter((index) => isCategory(WHEEL[index]));
+    const stocked = categories.filter((index) => {
       const wedge = WHEEL[index];
-      return isCategory(wedge) && this.deck.hasAllDifficulties(wedge, this.isReviewer(player));
+      return isCategory(wedge) && this.deck.hasAllDifficulties(wedge, reviewer);
     });
-    const pool =
-      stocked.length > 0 ? allowed.filter((index) => !isCategory(WHEEL[index]) || stocked.includes(index)) : allowed;
-    return pool[Math.floor(this.random() * pool.length)];
+    if (stocked.length === 0 || stocked.includes(landed)) return landed;
+    // The fewer categories are left to take over, the less often the wheel moves, so that the
+    // last ones don't come up turn after turn.
+    const chance = ((MOST_OFTEN - 1) * stocked.length) / (categories.length - stocked.length);
+    if (this.random() >= chance) return landed;
+    return stocked[Math.floor(this.random() * stocked.length)];
   }
 
   /** The wheel has stopped: use its category, or hand the choice to the player or the family. */
@@ -565,6 +594,18 @@ export class Game {
     // A challenge always asks in the category of the block at stake, also after a skipped question.
     const category = turn.challenge?.block.category ?? turn.category!;
     const question = this.deck.deal(category, turn.difficulty!, player !== null && this.isReviewer(player));
+    const everyone = this.table();
+    if (this.history.lastHeard(question.id, everyone) !== null) {
+      this.log(`Question ${question.id} has been asked before: these players have heard all of ${category}, ${turn.difficulty}`);
+    }
+    this.asked = this.history.record({
+      id: question.id,
+      at: Date.now(),
+      game: this.gameStartedAt,
+      heardBy: everyone,
+      askedTo: player?.name ?? '',
+      result: null,
+    });
     turn.question = question;
     turn.category = question.category; // only changes if the category has run out of questions
     this.startAnswerClock();
@@ -656,6 +697,11 @@ export class Game {
     seat.lastCategory = null;
   }
 
+  /** Everyone playing right now, by name. They all hear the question that is asked. */
+  private table(): string[] {
+    return this.seats.filter((seat) => !seat.away).map((seat) => seat.name);
+  }
+
   /** The player who reviews the questions only gets the reserved ones, which they have never seen. */
   private isReviewer(seat: Seat): boolean {
     return this.reviewer !== null && nameKey(seat.name) === nameKey(this.reviewer);
@@ -734,10 +780,6 @@ export class Game {
 export function cleanName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   return raw.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LENGTH).trim();
-}
-
-function nameKey(name: string): string {
-  return name.trim().toLowerCase();
 }
 
 function uniqueNames(names: string[]): string[] {

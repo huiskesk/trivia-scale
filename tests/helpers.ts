@@ -2,8 +2,9 @@ import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
 import type { Category, Difficulty, Settings } from '../shared/config';
 import { Game } from '../server/game';
+import { QuestionHistory } from '../server/history';
 import { loadQuestions } from '../server/questions';
-import type { Block } from '../shared/types';
+import type { Block, Question } from '../shared/types';
 
 export const QUESTIONS_FILE = fileURLToPath(new URL('../data/questions.json', import.meta.url));
 export const questions = loadQuestions(QUESTIONS_FILE);
@@ -25,8 +26,9 @@ export function newGame(
   family = ['Kevin', 'Ann', 'Ben'],
   settings: Partial<Settings> = {},
   reviewer: string | null = null,
+  history?: QuestionHistory,
 ): Game {
-  return new Game({ questions, family, reviewer, random: seededRandom(seed), settings });
+  return new Game({ questions, family, reviewer, random: seededRandom(seed), settings, history });
 }
 
 /** A game that has started with these players, each with their phone connected. */
@@ -35,8 +37,9 @@ export function startedGame(
   seed = 1,
   settings: Partial<Settings> = {},
   reviewer: string | null = null,
+  history?: QuestionHistory,
 ): Game {
-  const game = newGame(seed, undefined, settings, reviewer);
+  const game = newGame(seed, undefined, settings, reviewer, history);
   for (const name of names) {
     const joined = game.join(name);
     if (!joined.ok) throw new Error(`Could not join ${name}: ${joined.reason}`);
@@ -45,6 +48,23 @@ export function startedGame(
   const started = game.start();
   if (!started.ok) throw new Error(started.error);
   return game;
+}
+
+/** The questions of one category and difficulty, from the reserved set or from the rest. */
+export function questionsIn(category: Category, difficulty: Difficulty, reserved: boolean): Question[] {
+  return questions.filter((q) => q.category === category && q.difficulty === difficulty && q.reserved === reserved);
+}
+
+/** Test setup: a history in which these players heard these questions in earlier games, in this order. */
+export function heardEarlier(
+  names: string[],
+  heard: Question[],
+  history: QuestionHistory = new QuestionHistory(),
+): QuestionHistory {
+  for (const question of heard) {
+    history.record({ id: question.id, at: 0, game: 0, heardBy: names, askedTo: names[0], result: 'wrong' });
+  }
+  return history;
 }
 
 /** Test setup: gives a player a tower, from the bottom up, as if they had won these blocks. */

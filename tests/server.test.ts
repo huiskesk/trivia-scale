@@ -3,6 +3,7 @@
 import { io as connect, type Socket } from 'socket.io-client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startServer, type RunningServer } from '../server/app';
+import type { Category } from '../shared/config';
 import type { ClientToServerEvents, HostView, JoinResult, PhoneView, ServerToClientEvents } from '../shared/types';
 import { waitFor } from './helpers';
 
@@ -85,11 +86,14 @@ function join(phone: Phone, name: string, force = false): Promise<JoinResult> {
 /**
  * Makes a phone play its part on every turn: spin, pick the first category offered,
  * pick Hard when it is up, vote for the first category, and tap Correct when it reads.
+ * With `varied`, it picks and votes for a different category each turn instead of the first.
  */
-function autoPlay(phone: Phone): void {
+function autoPlay(phone: Phone, varied = false): void {
+  const choose = (options: Category[], turnNumber: number) => options[varied ? turnNumber % options.length : 0];
   const done = new Set<string>();
   phone.socket.on('view', (view) => {
     const { phase, turn, me, card } = view as PhoneView;
+    if (phase === 'lobby') done.clear(); // turn numbers start over in the next game
     if (!turn || !me) return;
     const key = `${phase}:${turn.number}`;
     if (done.has(key)) return;
@@ -99,10 +103,10 @@ function autoPlay(phone: Phone): void {
       phone.socket.emit('spin', 0.7);
     } else if (phase === 'choose' && isUp) {
       done.add(key);
-      phone.socket.emit('pickCategory', turn.options[0]);
+      phone.socket.emit('pickCategory', choose(turn.options, turn.number));
     } else if (phase === 'vote' && turn.vote?.voterIds.includes(me.id)) {
       done.add(key);
-      phone.socket.emit('vote', turn.options[0]);
+      phone.socket.emit('vote', choose(turn.options, turn.number));
     } else if (phase === 'difficulty' && isUp) {
       done.add(key);
       phone.socket.emit('chooseDifficulty', 'hard');
@@ -136,7 +140,7 @@ describe('the game server', () => {
     expect(host.view!.canStart).toBe(true);
     expect(host.view!.players.every((player) => player.connected)).toBe(true);
 
-    phones.forEach(autoPlay);
+    phones.forEach((phone) => autoPlay(phone));
     host.socket.emit('start');
     await waitFor(() => host.view?.phase === 'finished', 'the game to finish', 15000);
 
@@ -153,6 +157,25 @@ describe('the game server', () => {
     host.socket.emit('backToLobby');
     await waitFor(() => host.view?.phase === 'lobby', 'the lobby');
     expect(host.view!.players).toHaveLength(3);
+  });
+
+  it('asks nothing in the next game that it asked in the last one', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Ann', 'Ben', 'Cara']);
+    phones.forEach((phone) => autoPlay(phone, true));
+    for (let round = 1; round <= 2; round++) {
+      host.socket.emit('start');
+      await waitFor(() => host.view?.phase === 'finished', `game ${round} to finish`, 15000);
+      host.socket.emit('backToLobby');
+      await waitFor(() => host.view?.phase === 'lobby', 'the lobby');
+    }
+
+    // Each game is 16 Hard questions, as in the test above: 32 of the 100 Hard questions in all.
+    const asked = server!.game.history.entries;
+    expect(asked).toHaveLength(32);
+    expect(new Set(asked.map((entry) => entry.id)).size).toBe(32);
+    expect(new Set(asked.map((entry) => entry.game)).size).toBe(2);
+    expect(asked.every((entry) => entry.result === 'correct' && entry.heardBy.length === 3)).toBe(true);
   });
 
   it('plays a challenge: a right answer moves the block from one tower to the other', async () => {
