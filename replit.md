@@ -24,10 +24,17 @@ Keep the existing `client/`, `server/`, `shared/`, `data/`, and `tests/` structu
 ## State and content
 
 The running game is held in server memory. Restarting the server clears it.
+So is the list of questions asked and who heard them (`server/history.ts`). The deck in `server/questions.ts` uses it to deal questions nobody playing has heard, then the one heard longest ago, so a restart or a new published version makes every question count as new again. Nothing is written to disk or to a database yet.
 Questions are in `data/questions.json`; the name list and the reviewer's name are in `data/family.json`.
 The question bank has 300 questions (10 per category and difficulty), marked `unreviewed` until a person checks them.
 75 of them have `"reserved": true`: they are held back from the reviewer, who is only asked those in a game. Keep that split when editing questions.
 Publishing is separate from running the workspace; preserve the existing deployment settings unless asked to change them.
+
+## Seats and players
+
+A phone never joins a game by itself. The seat token (`client/src/seatToken.ts`) is kept only in the page's memory, never in `localStorage` or `sessionStorage`. A page that stays open gets its seat back after a dropped connection; a page that was just opened starts on the name screen, and the player taps Join or their name. Do not bring back a stored token or any other automatic joining.
+
+Only the TV page (`/host`) can remove a player (`removePlayer` in `server/app.ts`, `remove` in `server/game.ts`). In the lobby the seat is given up. During a game the player sits out, as if they had left, and can come back. The TV's player list and its "waiting for" note are in `client/src/host/Players.tsx`; `client/src/host/waiting.ts` works out who the game is waiting for.
 
 ## Look and fonts
 

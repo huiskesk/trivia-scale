@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { FAMILYS_CHOICE, PLAYERS_CHOICE } from '../../../shared/config';
 import type { HelloMessage, PhoneView } from '../../../shared/types';
 import { Icon } from '../icons';
-import { forgetSeatToken, readSeatTokens, saveSeatToken } from '../seatToken';
+import { forgetSeatToken, readSeatToken, saveSeatToken } from '../seatToken';
 import { socket } from '../socket';
 import { Backdrop, Brand, CategoryName, categoryStyle, Clock, cx, findPlayer, Name, Pips, roman, WedgeName } from '../ui';
 import { useGameView } from '../useGameView';
@@ -20,9 +20,10 @@ import { Finished, Reveal } from './Reveal';
 import { SpinPad } from './SpinPad';
 import '../styles/phone.css';
 
-const phoneHello = (): HelloMessage => ({ role: 'phone', ...readSeatTokens() });
+const phoneHello = (): HelloMessage => ({ role: 'phone', token: readSeatToken() });
 
 // Registered once, before the first connection, so no seat token is ever missed.
+// The token lives only as long as this page is open: see seatToken.ts.
 socket.on('seat', ({ token }) => saveSeatToken(token));
 socket.on('kicked', () => forgetSeatToken());
 
@@ -183,9 +184,10 @@ function Menu({ view, onLeave, onClose }: { view: PhoneView; onLeave: () => void
   );
 }
 
-/** After leaving: rejoin, or quit. */
+/** After leaving, or after being taken out at the TV: rejoin, or quit. */
 function ExitPage({ view, onJoinAgain }: { view: PhoneView; onJoinAgain: () => void }) {
   const me = findPlayer(view, view.me?.id);
+  const removed = Boolean(view.me?.removed);
   const [quit, setQuit] = useState(false);
 
   if (quit) {
@@ -214,9 +216,10 @@ function ExitPage({ view, onJoinAgain }: { view: PhoneView; onJoinAgain: () => v
       <div className="big-icon" aria-hidden="true">
         <Icon name="temple" />
       </div>
-      <h1>You left the game</h1>
+      <h1>{removed ? 'You were taken out of the game' : 'You left the game'}</h1>
       {me ? (
         <p>
+          {removed && 'Someone at the TV took you out so the game could go on. '}
           Your turns are skipped until you come back. Your tower is still {me.step} of {view.rules.trackLength} tall.
         </p>
       ) : (

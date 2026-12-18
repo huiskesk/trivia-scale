@@ -2,10 +2,11 @@
 // Left: the towers, one for each player. Right: the stage, which shows what is happening now:
 // joining, the wheel, the category and difficulty, the question clock, a challenge, the answer
 // and the winner. The TV only shows what the server sends. Its only buttons are Start game,
-// End game and New game, and two small tools: Sound and Full screen.
+// End game and New game, the Players panel (see Players.tsx), and two small tools: Sound and
+// Full screen.
 // Only the TV makes sound (see sound.ts and soundCues.ts).
 
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   canChallenge,
@@ -48,6 +49,7 @@ import { useGameView } from '../useGameView';
 import { keepScreenAwake } from '../wakeLock';
 import { Wheel } from '../Wheel';
 import { fullscreenSupported, toggleFullscreen, useFullscreen } from './fullscreen';
+import { PlayersPanel, WaitingNote } from './Players';
 import {
   keepSoundAwake,
   playAt,
@@ -78,8 +80,12 @@ function joinAddress(lanOrigin: string | null): { url: string; unreachable: bool
 
 export function HostApp() {
   const { view, connected, clockOffset } = useGameView<HostView>(hostHello);
+  /** The Players panel: closed (null), or open, perhaps on one player's "remove them?" question. */
+  const [playersPanel, setPlayersPanel] = useState<{ askAbout: string | null } | null>(null);
+  const togglePlayersPanel = useCallback(() => setPlayersPanel((open) => (open ? null : { askAbout: null })), []);
+  const closePlayersPanel = useCallback(() => setPlayersPanel(null), []);
   useSoundCues(view, clockOffset);
-  useToolKeys();
+  useToolKeys(togglePlayersPanel);
 
   if (!view) {
     return (
@@ -108,9 +114,16 @@ export function HostApp() {
           <div className="stage-tools">
             <SoundButton compact={playing} />
             <FullscreenButton />
+            <button
+              className="link-button bar-link"
+              title="See who is in the game, or remove someone (or press P)."
+              onClick={() => setPlayersPanel({ askAbout: null })}
+            >
+              Players
+            </button>
             {playing && (
               <button
-                className="link-button end-game"
+                className="link-button bar-link end-game"
                 onClick={() => {
                   if (window.confirm('End this game and go back to the lobby?')) socket.emit('backToLobby');
                 }}
@@ -129,8 +142,13 @@ export function HostApp() {
 
         <div className="stage-body">
           {view.phase === 'lobby' ? <Lobby view={view} join={join} /> : <Stage view={view} clockOffset={clockOffset} />}
+          {playing && !playersPanel && <WaitingNote view={view} onRemove={(playerId) => setPlayersPanel({ askAbout: playerId })} />}
         </div>
       </main>
+
+      {playersPanel && (
+        <PlayersPanel key={playersPanel.askAbout ?? 'everyone'} view={view} askAbout={playersPanel.askAbout} onClose={closePlayersPanel} />
+      )}
 
       {!connected && <div className="offline-banner">Lost the connection to the game server. Reconnecting…</div>}
     </div>
@@ -164,18 +182,22 @@ function useSoundCues(view: HostView | null, clockOffset: number): void {
   }, [deadline]);
 }
 
-/** Two keys work anywhere on the TV page: M turns the sound on and off, and F goes full screen and back. */
-function useToolKeys(): void {
+/**
+ * Three keys work anywhere on the TV page: M turns the sound on and off, F goes full screen and
+ * back, and P opens and closes the Players panel.
+ */
+function useToolKeys(onPlayersKey: () => void): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       const key = event.key?.toLowerCase();
       if (key === 'm' && soundSupported) setSoundOn(soundState() !== 'on');
       if (key === 'f') toggleFullscreen();
+      if (key === 'p') onPlayersKey();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [onPlayersKey]);
 }
 
 /**

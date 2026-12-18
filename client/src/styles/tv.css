@@ -163,7 +163,8 @@
   gap: calc(var(--u) * 1.4);
 }
 
-.end-game {
+/* "Players" and "End game": the two things only the person at the TV's computer does. */
+.bar-link {
   font-size: calc(var(--u) * 1.3);
   white-space: nowrap;
 }
@@ -1945,5 +1946,193 @@
   .tower-ghost.is-won,
   .tower-ghost.is-missed {
     display: none;
+  }
+}
+
+/* ---------- The Players panel: who is in the game, and a way to take someone out ---------- */
+
+.panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--u) * 3);
+  background: rgba(19, 13, 8, 0.6);
+}
+
+/* A sheet of parchment laid over the two pages. */
+.players-panel {
+  width: min(100%, calc(var(--u) * 54));
+  max-height: 100%;
+  overflow: auto;
+  padding: calc(var(--u) * 1.9) calc(var(--u) * 2.4) calc(var(--u) * 2.2);
+  border: var(--hair) solid var(--line-strong);
+  border-radius: calc(var(--u) * 0.5);
+  background: var(--paper-hi);
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 0.28) var(--paper-hi),
+    inset 0 0 0 calc(var(--u) * 0.28 + var(--hair)) var(--line),
+    0 calc(var(--u) * 1.2) calc(var(--u) * 3.5) rgba(0, 0, 0, 0.55);
+  font-size: calc(var(--u) * 1.6);
+}
+
+.players-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+}
+
+.players-head h2 {
+  font-family: var(--font-display);
+  font-size: calc(var(--u) * 2.3);
+  letter-spacing: 0.1em;
+  color: var(--rubric);
+}
+
+.players-intro,
+.players-empty {
+  margin-top: calc(var(--u) * 0.5);
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.players-empty {
+  margin-top: calc(var(--u) * 1.6);
+}
+
+.player-rows {
+  display: grid;
+  gap: calc(var(--u) * 0.7);
+  margin: calc(var(--u) * 1.4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One player: token, name and what they are doing, and the Remove button at the end. */
+.player-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: calc(var(--u) * 0.6) calc(var(--u) * 1.3);
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.1);
+  border: var(--hair) solid var(--line);
+  border-radius: calc(var(--u) * 0.4);
+  background: var(--paper);
+}
+
+.player-row .avatar {
+  font-size: calc(var(--u) * 1.5);
+}
+
+.player-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.player-row-text strong {
+  font-size: calc(var(--u) * 2);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.player-row-text span {
+  font-family: var(--font-display);
+  font-size: calc(var(--u) * 1.1);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+
+/* A phone that is gone is the usual reason to be here, so it is said in red. */
+.player-row.is-offline .player-row-text span {
+  color: var(--rubric);
+}
+
+.player-row.is-away .avatar,
+.player-row.is-away .player-row-text strong {
+  opacity: 0.5;
+}
+
+.player-row .btn {
+  padding: 0.62em 1.15em 0.54em;
+  font-size: calc(var(--u) * 1.2);
+  white-space: nowrap;
+}
+
+/* "Are you sure?": what removing does, then the two answers, under the player's name. */
+.player-confirm {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 0.9);
+  padding-top: calc(var(--u) * 0.7);
+  border-top: var(--hair) solid var(--line);
+}
+
+.player-confirm p {
+  flex: 1 1 100%;
+}
+
+/* ---------- "Waiting for Ann": the game stands still for one person ---------- */
+
+.waiting-note {
+  position: absolute;
+  bottom: calc(var(--u) * 1.3);
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.6);
+  width: max-content;
+  max-width: calc(100% - var(--u) * 4);
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.1) calc(var(--u) * 0.8) calc(var(--u) * 1.6);
+  border: var(--hair) solid var(--rubric);
+  border-radius: calc(var(--u) * 0.45);
+  background: var(--paper-hi);
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 0.22) var(--paper-hi),
+    inset 0 0 0 calc(var(--u) * 0.22 + var(--hair)) rgba(154, 42, 30, 0.35),
+    0 calc(var(--u) * 0.5) calc(var(--u) * 1.6) rgba(54, 34, 12, 0.45);
+  font-size: calc(var(--u) * 1.55);
+  line-height: 1.25;
+  transform: translateX(-50%);
+  animation: waiting-note-in 0.3s ease both;
+}
+
+.waiting-note .btn {
+  flex: none;
+  padding: 0.62em 1.15em 0.54em;
+  font-size: calc(var(--u) * 1.2);
+  white-space: nowrap;
+}
+
+@keyframes waiting-note-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(var(--u) * 1));
+  }
+}
+
+/* While the note is up, what is on the stage moves up a little, so the note covers none of it. */
+.stage-body {
+  transition: padding-bottom 0.3s ease;
+}
+
+.stage-body:has(.waiting-note) {
+  padding-bottom: calc(2.4vh + var(--u) * 4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting-note {
+    animation: none;
+  }
+
+  .stage-body {
+    transition: none;
   }
 }

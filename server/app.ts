@@ -162,12 +162,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           return;
         }
         socket.data.role = 'phone';
-        // The token this browser tab kept wins. The one the browser kept (shared by its tabs)
-        // is used only if that seat's phone is offline, so a second tab can't steal it.
-        const tabSeat = game.seatByToken(typeof message?.token === 'string' ? message.token : null);
-        const browserSeat = game.seatByToken(typeof message?.weakToken === 'string' ? message.weakToken : null);
-        if (tabSeat) takeSeat(socket, tabSeat.id);
-        else if (browserSeat && !browserSeat.connected) takeSeat(socket, browserSeat.id);
+        // A page that is still open gets its seat back after a dropped connection: it sends the
+        // token it was given. A page that was just opened has none, so it starts on the name
+        // screen, even on a phone that has played before. Nothing joins a game by itself.
+        const seat = game.seatByToken(typeof message?.token === 'string' ? message.token : null);
+        if (seat) takeSeat(socket, seat.id);
         broadcast();
       }),
     );
@@ -275,6 +274,21 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const seat = game.seatById(socket.data.seatId);
         log(`${seat ? seat.name : 'The TV'} ended the game`);
         game.backToLobby();
+        broadcast();
+      }),
+    );
+
+    // Only the TV can take a player out. In the lobby the seat is given up. During a game the
+    // player sits out, as if they had left, so the game can go on; they can come back.
+    socket.on('removePlayer', (seatId) =>
+      safely('removePlayer', () => {
+        if (socket.data.role !== 'host' || typeof seatId !== 'string') return;
+        if (!game.seatById(seatId)) return;
+        const phone = io.of('/').sockets.get(seatSockets.get(seatId) ?? '');
+        report(game.remove(seatId));
+        // The seat is gone (in the lobby, or because too few players were left to carry on):
+        // its phone goes back to the name screen and is told why.
+        if (!game.seatById(seatId)) phone?.emit('kicked', { message: 'You were removed from the game at the TV. You can join again.' });
         broadcast();
       }),
     );

@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   DEFAULT_SETTINGS,
   FAMILYS_CHOICE,
+  FEWEST_TO_PLAY,
   isCategory,
   WHEEL,
   type Category,
@@ -15,6 +16,8 @@ import {
   type Wedge,
 } from '../shared/config';
 import type { Block, ChallengeInfo, Phase, Question, Ruling, SpinInfo } from '../shared/types';
+import { nameKey } from './family';
+import { QuestionHistory, type AskedQuestion } from './history';
 import { QuestionDeck } from './questions';
 
 /**
@@ -25,8 +28,11 @@ const COLORS = ['#b3261e', '#1f4e9c', '#2b7235', '#895a0c', '#6d3aa0', '#ad4712'
 
 const MAX_NAME_LENGTH = 16;
 
-/** A game needs two players: one to answer and one to read. */
-const FEWEST_TO_PLAY = 2;
+/**
+ * The wheel favors categories that still have new questions. This caps the favor: no category
+ * comes up more than this many times as often as it would on a fair wheel.
+ */
+const MOST_OFTEN = 3;
 
 export interface Seat {
   id: string;
@@ -40,8 +46,12 @@ export interface Seat {
   blocks: Block[];
   challengesLeft: number;
   connected: boolean;
-  /** True while the player sits out a game they left. Their turns are skipped and they don't read. */
+  /** When this seat's phone went away (ms since 1970), or null while it is connected. */
+  goneSince: number | null;
+  /** True while the player sits out a game. Their turns are skipped and they don't read. */
   away: boolean;
+  /** True if the player sits out because the person at the TV took them out, not because they left. */
+  removed: boolean;
   /** The category of this player's previous turn, so they don't get it twice in a row. */
   lastCategory: Category | null;
 }
@@ -89,6 +99,8 @@ export interface GameOptions {
   family?: string[];
   /** The player who reviews the questions. Their turns draw only from the reserved questions. */
   reviewer?: string | null;
+  /** The questions asked so far and who heard them. Left out, nobody has heard anything yet. */
+  history?: QuestionHistory;
   settings?: Partial<Settings>;
   /** Random numbers in [0, 1). Tests pass a seeded one. */
   random?: () => number;
@@ -107,6 +119,8 @@ export class Game {
   seats: Seat[] = [];
   turn: Turn | null = null;
   winnerId: string | null = null;
+  /** Every question asked, in this game and the ones before it, and who was playing at the time. */
+  readonly history: QuestionHistory;
 
   private readonly deck: QuestionDeck;
   private readonly family: string[];
@@ -117,6 +131,10 @@ export class Game {
   /** The seat of the player who is up. */
   private turnIndex = 0;
   private turnCount = 0;
+  /** When the current game started (ms since 1970). */
+  private gameStartedAt = 0;
+  /** The history entry of the question on the table, so the reader's ruling can be added to it. */
+  private asked: AskedQuestion | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Timers that give up a lobby seat whose phone has been gone too long, by seat id. */
   private readonly dropTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -124,7 +142,8 @@ export class Game {
   constructor(options: GameOptions) {
     this.settings = { ...DEFAULT_SETTINGS, ...options.settings };
     this.random = options.random ?? Math.random;
-    this.deck = new QuestionDeck(options.questions, this.random);
+    this.history = options.history ?? new QuestionHistory();
+    this.deck = new QuestionDeck(options.questions, this.random, (id) => this.history.lastHeard(id, this.table()));
     this.family = uniqueNames(options.family ?? []);
     this.reviewer = cleanName(options.reviewer) || null;
     this.onChange = options.onChange ?? (() => {});
@@ -184,7 +203,9 @@ export class Game {
       blocks: [],
       challengesLeft: this.settings.challengesPerGame,
       connected: false,
+      goneSince: Date.now(),
       away: false,
+      removed: false,
       lastCategory: null,
     };
     this.seats.push(seat);
@@ -202,6 +223,19 @@ export class Game {
    * their turns are skipped and someone else reads, until they rejoin. They keep their step.
    */
   leave(seatId: string): Outcome {
+    return this.takeOut(seatId, false);
+  }
+
+  /**
+   * The person at the TV takes a player out, so the game can go on without them. It works just
+   * like leaving: in the lobby the seat is given up, and during a game the player sits out, keeps
+   * their tower and can come back.
+   */
+  remove(seatId: string): Outcome {
+    return this.takeOut(seatId, true);
+  }
+
+  private takeOut(seatId: string, atTheTv: boolean): Outcome {
     const index = this.seats.findIndex((seat) => seat.id === seatId);
     if (index === -1) return fail('That player is not in the game.');
     const seat = this.seats[index];
@@ -209,12 +243,13 @@ export class Game {
     if (this.phase === 'lobby') {
       this.seats.splice(index, 1);
       this.cancelDrop(seat.id);
-      this.log(`${seat.name} left`);
+      this.log(atTheTv ? `${seat.name} was removed at the TV` : `${seat.name} left`);
       return OK;
     }
     if (seat.away) return OK;
     seat.away = true;
-    this.log(`${seat.name} left the game`);
+    seat.removed = atTheTv;
+    this.log(atTheTv ? `${seat.name} was taken out of the game at the TV` : `${seat.name} left the game`);
     if (this.phase !== 'finished') this.carryOnWithout(seat);
     return OK;
   }
@@ -225,6 +260,7 @@ export class Game {
     if (!seat) return fail('That player is not in the game.');
     if (seat.away) {
       seat.away = false;
+      seat.removed = false;
       this.log(`${seat.name} is back in the game`);
     }
     return OK;
@@ -233,6 +269,8 @@ export class Game {
   setConnected(seatId: string, connected: boolean): void {
     const seat = this.seatById(seatId);
     if (!seat) return;
+    if (connected) seat.goneSince = null;
+    else if (seat.connected || seat.goneSince === null) seat.goneSince = Date.now();
     seat.connected = connected;
     if (this.phase === 'lobby') {
       if (connected) this.cancelDrop(seatId);
@@ -258,11 +296,13 @@ export class Game {
     for (const seat of this.seats) {
       this.clearTower(seat);
       seat.away = false;
+      seat.removed = false;
     }
     this.deck.reset();
     this.winnerId = null;
     this.turnIndex = 0;
     this.turnCount = 0;
+    this.gameStartedAt = Date.now();
     this.log(`Game started. Turn order: ${this.seats.map((seat) => seat.name).join(', ')}`);
     this.beginTurn();
     return OK;
@@ -371,6 +411,7 @@ export class Game {
 
     if (ruling === 'skip') {
       // Throw out the bad question and deal another. (Phase 4 sends these to the review queue.)
+      if (this.asked) this.asked.result = 'skip';
       this.deck.skip(turn.question.id);
       this.log(`Reader skipped question ${turn.question.id}: flagged as a bad question`);
       this.dealQuestion();
@@ -379,6 +420,7 @@ export class Game {
 
     const player = this.seatById(turn.playerId);
     if (!player) return fail('The player who is up is no longer in the game.');
+    if (this.asked) this.asked.result = ruling;
     const from = player.step;
     if (turn.challenge) {
       this.settleChallenge(player, turn.challenge, ruling);
@@ -424,15 +466,21 @@ export class Game {
   }
 
   /**
-   * End the game (or a finished game) and go back to the lobby. Players who left
-   * the game give up their seats; everyone else stays joined for the next game.
+   * End the game (or a finished game) and go back to the lobby. Players who sat out the end of
+   * the game give up their seats, and so does anyone whose phone has been gone for as long as
+   * the lobby allows. Everyone else stays joined for the next game.
    */
   backToLobby(): void {
     this.clearTimer();
     this.phase = 'lobby';
     this.turn = null;
     this.winnerId = null;
-    this.seats = this.seats.filter((seat) => !seat.away);
+    this.seats = this.seats.filter((seat) => {
+      if (seat.away) return false;
+      if (seat.connected || this.dropDelay(seat) > 0) return true;
+      this.log(`${seat.name} had been gone too long and gave up their seat`);
+      return false;
+    });
     for (const seat of this.seats) {
       this.clearTower(seat);
       if (!seat.connected) this.scheduleDrop(seat);
@@ -477,18 +525,27 @@ export class Game {
   }
 
   /**
-   * A random wedge, never the category the player had on their previous turn. Categories that
-   * have run out of fresh questions are left out, unless every category has.
+   * A random wedge, never the category the player had on their previous turn. A category that has
+   * run out of new questions at some difficulty mostly gives way to one that still has them at
+   * every difficulty. The two Choice wedges come up as often as ever.
    */
   private pickWedge(player: Seat): number {
     const allowed = WHEEL.map((_, index) => index).filter((index) => WHEEL[index] !== player.lastCategory);
-    const stocked = allowed.filter((index) => {
+    const landed = allowed[Math.floor(this.random() * allowed.length)];
+    if (!isCategory(WHEEL[landed])) return landed;
+
+    const reviewer = this.isReviewer(player);
+    const categories = allowed.filter((index) => isCategory(WHEEL[index]));
+    const stocked = categories.filter((index) => {
       const wedge = WHEEL[index];
-      return isCategory(wedge) && this.deck.hasAllDifficulties(wedge, this.isReviewer(player));
+      return isCategory(wedge) && this.deck.hasAllDifficulties(wedge, reviewer);
     });
-    const pool =
-      stocked.length > 0 ? allowed.filter((index) => !isCategory(WHEEL[index]) || stocked.includes(index)) : allowed;
-    return pool[Math.floor(this.random() * pool.length)];
+    if (stocked.length === 0 || stocked.includes(landed)) return landed;
+    // The fewer categories are left to take over, the less often the wheel moves, so that the
+    // last ones don't come up turn after turn.
+    const chance = ((MOST_OFTEN - 1) * stocked.length) / (categories.length - stocked.length);
+    if (this.random() >= chance) return landed;
+    return stocked[Math.floor(this.random() * stocked.length)];
   }
 
   /** The wheel has stopped: use its category, or hand the choice to the player or the family. */
@@ -565,6 +622,18 @@ export class Game {
     // A challenge always asks in the category of the block at stake, also after a skipped question.
     const category = turn.challenge?.block.category ?? turn.category!;
     const question = this.deck.deal(category, turn.difficulty!, player !== null && this.isReviewer(player));
+    const everyone = this.table();
+    if (this.history.lastHeard(question.id, everyone) !== null) {
+      this.log(`Question ${question.id} has been asked before: these players have heard all of ${category}, ${turn.difficulty}`);
+    }
+    this.asked = this.history.record({
+      id: question.id,
+      at: Date.now(),
+      game: this.gameStartedAt,
+      heardBy: everyone,
+      askedTo: player?.name ?? '',
+      result: null,
+    });
     turn.question = question;
     turn.category = question.category; // only changes if the category has run out of questions
     this.startAnswerClock();
@@ -656,6 +725,11 @@ export class Game {
     seat.lastCategory = null;
   }
 
+  /** Everyone playing right now, by name. They all hear the question that is asked. */
+  private table(): string[] {
+    return this.seats.filter((seat) => !seat.away).map((seat) => seat.name);
+  }
+
   /** The player who reviews the questions only gets the reserved ones, which they have never seen. */
   private isReviewer(seat: Seat): boolean {
     return this.reviewer !== null && nameKey(seat.name) === nameKey(this.reviewer);
@@ -711,8 +785,14 @@ export class Game {
         this.seats.splice(index, 1);
         this.log(`${seat.name} was gone too long and gave up their seat`);
         this.onChange();
-      }, this.settings.lobbyDropSeconds * 1000),
+      }, this.dropDelay(seat)),
     );
+  }
+
+  /** How much longer (ms) a seat whose phone is gone keeps its place in the lobby. Time gone during a game counts. */
+  private dropDelay(seat: Seat): number {
+    const gone = seat.goneSince === null ? 0 : Date.now() - seat.goneSince;
+    return Math.max(0, this.settings.lobbyDropSeconds * 1000 - gone);
   }
 
   private cancelDrop(seatId: string): void {
@@ -734,10 +814,6 @@ export class Game {
 export function cleanName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   return raw.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LENGTH).trim();
-}
-
-function nameKey(name: string): string {
-  return name.trim().toLowerCase();
 }
 
 function uniqueNames(names: string[]): string[] {

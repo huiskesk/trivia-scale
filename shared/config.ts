@@ -92,6 +92,9 @@ export const DEFAULT_SETTINGS: Settings = {
   maxPlayers: 6,
 };
 
+/** A game needs two players: one to answer and one to read. With fewer left, it goes back to the lobby. */
+export const FEWEST_TO_PLAY = 2;
+
 export function difficultyLabel(difficulty: Difficulty): string {
   return difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
 }
