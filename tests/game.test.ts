@@ -424,6 +424,84 @@ describe('leaving a game', () => {
   });
 });
 
+describe('taking a player out at the TV', () => {
+  it('gives up the seat in the lobby', () => {
+    const game = newGame();
+    for (const name of ['Kevin', 'Ann', 'Ben']) game.join(name);
+    const ann = game.seatByName('Ann')!;
+    expect(game.remove(ann.id).ok).toBe(true);
+    expect(game.seats.map((seat) => seat.name)).toEqual(['Kevin', 'Ben']);
+    expect(game.remove(ann.id).ok).toBe(false); // there is nobody left to remove under that id
+  });
+
+  it('moves on to the next player when the player who is up is taken out, and they keep their tower', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const [a, b, c] = game.seats;
+    playTurn(game, 'hard', 'correct'); // a: 3
+    playTurn(game, 'easy', 'wrong'); // b
+    playTurn(game, 'easy', 'wrong'); // c
+    expect(game.turn).toMatchObject({ number: 4, playerId: a.id });
+
+    expect(game.remove(a.id).ok).toBe(true);
+    expect(a).toMatchObject({ away: true, removed: true, step: 3 });
+    expect(game.phase).toBe('spin');
+    expect(game.turn).toMatchObject({ number: 5, playerId: b.id, readerId: c.id });
+    playTurn(game, 'easy', 'wrong'); // b
+    playTurn(game, 'easy', 'wrong'); // c
+    expect(game.turn).toMatchObject({ playerId: b.id, readerId: c.id }); // a is skipped, and doesn't read
+    expect(game.remove(a.id).ok).toBe(true); // taking them out again changes nothing
+    expect(game.turn!.playerId).toBe(b.id);
+  });
+
+  it('hands the question to a new reader when the reader is taken out', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const [a, b, c] = game.seats;
+    spinToCategory(game);
+    game.chooseDifficulty(a.id, 'medium');
+    expect(game.turn!.readerId).toBe(c.id);
+    game.remove(c.id);
+    expect(game.turn!.readerId).toBe(b.id);
+    expect(game.phase).toBe('answer');
+    expect(game.turn!.deadline).toBe(Date.now() + 30_000);
+    expect(game.rule(b.id, 'correct').ok).toBe(true);
+  });
+
+  it('lets the player come back, and then no longer says they were taken out', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const ann = game.seatByName('Ann')!;
+    game.remove(ann.id);
+    expect(ann).toMatchObject({ away: true, removed: true });
+    expect(game.rejoin(ann.id).ok).toBe(true);
+    expect(ann).toMatchObject({ away: false, removed: false });
+
+    // Leaving by yourself is not the same as being taken out.
+    game.leave(ann.id);
+    expect(ann).toMatchObject({ away: true, removed: false });
+    // Picking their name on a phone also brings them back.
+    game.remove(game.seatByName('Ben')!.id);
+    const back = game.join('ben');
+    expect(back.ok && back.seat).toMatchObject({ away: false, removed: false });
+  });
+
+  it('ends the game when too few players are left, and the player taken out gives up their seat', () => {
+    const game = startedGame(['Kevin', 'Ann']);
+    const [a, b] = game.seats;
+    game.remove(b.id);
+    expect(game.phase).toBe('lobby');
+    expect(game.seats).toEqual([a]);
+  });
+
+  it('counts a player taken out as not having heard the questions asked without them', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const [a, b] = game.seats;
+    game.remove(b.id);
+    playTurn(game, 'easy', 'wrong');
+    const asked = game.history.entries.at(-1)!;
+    expect(asked.heardBy).toContain(a.name);
+    expect(asked.heardBy).not.toContain(b.name);
+  });
+});
+
 describe('the end of a game', () => {
   it('ends when a tower reaches the top, and lets the last block stick out above it', () => {
     const game = startedGame(['Kevin', 'Ann']);
@@ -459,6 +537,38 @@ describe('the end of a game', () => {
     vi.advanceTimersByTime(60_000); // no timer left running from the old game
     expect(game.phase).toBe('lobby');
     expect(game.start().ok).toBe(true);
+  });
+
+  it('gives up, at once, the seat of a phone that was gone for two minutes when the game ended', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben', 'Cy']);
+    const [kevin, ann, ben, cy] = ['Kevin', 'Ann', 'Ben', 'Cy'].map((name) => game.seatByName(name)!);
+    game.setConnected(ann.id, false); // Ann's phone has been gone a long time: a game left over from another day
+    vi.advanceTimersByTime(90_000);
+    game.setConnected(ben.id, false); // Ben's phone dropped half a minute before the game ended
+    game.setConnected(cy.id, false); // and so did Cy's
+    vi.advanceTimersByTime(30_000);
+
+    game.backToLobby();
+    expect(game.seats.map((seat) => seat.name).sort()).toEqual(['Ben', 'Cy', 'Kevin']);
+
+    // Ben and Cy get what is left of their two minutes, not two new ones.
+    vi.advanceTimersByTime(60_000);
+    game.setConnected(cy.id, true); // Cy's phone comes back in time
+    vi.advanceTimersByTime(30_000);
+    expect(game.seats.map((seat) => seat.name).sort()).toEqual(['Cy', 'Kevin']);
+    expect(kevin.connected && cy.connected).toBe(true);
+  });
+
+  it('keeps the seat of a phone that drops and comes back during a game', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const ann = game.seatByName('Ann')!;
+    game.setConnected(ann.id, false);
+    vi.advanceTimersByTime(300_000); // gone for five minutes, in the middle of a game
+    expect(game.seats).toHaveLength(3);
+    game.setConnected(ann.id, true);
+    vi.advanceTimersByTime(300_000);
+    game.backToLobby();
+    expect(game.seats).toHaveLength(3); // the time it was gone earlier no longer counts
   });
 });
 

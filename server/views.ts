@@ -73,7 +73,7 @@ export function phoneView(game: Game, seatId: string | null): PhoneView {
   return {
     ...publicView(game),
     role: 'phone',
-    me: seat && { id: seat.id, name: seat.name },
+    me: seat && { id: seat.id, name: seat.name, removed: seat.away && seat.removed },
     names: seat
       ? []
       : game.nameChoices().map(({ name, seat: holder }) => ({

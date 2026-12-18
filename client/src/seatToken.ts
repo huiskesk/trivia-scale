@@ -1,48 +1,37 @@
-// A phone keeps its seat token so it can rejoin after a drop.
-// It is kept twice: for this browser tab (sessionStorage), and for the whole browser
-// (localStorage), so a new tab opened after rescanning the QR code can still find it.
-// The server lets a tab use the browser-wide copy only when that seat's phone is offline,
-// which also means several tabs on one computer can play as different people while testing.
+// A phone's seat token: the secret that lets this page take its seat back after its connection
+// drops (a locked screen, a Wi-Fi blip).
+//
+// The token is kept only in the page's memory. Closing the page, reloading it or scanning the QR
+// code again starts on the name screen, so a phone never joins a game by itself, however often
+// it has played before. To get back into a game, a player taps their name.
 
-const KEY = 'trivia-scale-seat';
+let seatToken: string | null = null;
 
-export function readSeatTokens(): { token: string | null; weakToken: string | null } {
-  return { token: read(() => sessionStorage), weakToken: read(() => localStorage) };
+export function readSeatToken(): string | null {
+  return seatToken;
 }
 
 export function saveSeatToken(token: string): void {
-  write(() => sessionStorage, token);
-  write(() => localStorage, token);
+  seatToken = token;
 }
 
-/** Forget this tab's seat (after leaving it, or after another phone took it). */
+/** Forget this page's seat (after leaving it, or after it was taken away). */
 export function forgetSeatToken(): void {
-  const mine = read(() => sessionStorage);
-  remove(() => sessionStorage);
-  if (mine && read(() => localStorage) === mine) remove(() => localStorage);
+  seatToken = null;
 }
 
-// Storage can be unavailable (for example in some private-browsing modes), so every access is guarded.
-function read(store: () => Storage): string | null {
-  try {
-    return store().getItem(KEY);
-  } catch {
-    return null;
+/**
+ * Earlier versions kept the token in the browser, and a phone that had played before was put
+ * straight back into its old seat. Those copies are deleted the first time the page loads.
+ */
+function deleteStoredTokens(): void {
+  for (const store of [() => sessionStorage, () => localStorage]) {
+    try {
+      store().removeItem('trivia-scale-seat');
+    } catch {
+      // Storage can be unavailable (some private-browsing modes). Then there is nothing to delete.
+    }
   }
 }
 
-function write(store: () => Storage, value: string): void {
-  try {
-    store().setItem(KEY, value);
-  } catch {
-    // Without storage the phone can still rejoin by picking its name again.
-  }
-}
-
-function remove(store: () => Storage): void {
-  try {
-    store().removeItem(KEY);
-  } catch {
-    // Nothing to remove.
-  }
-}
+deleteStoredTokens();

@@ -71,7 +71,7 @@ export interface PlayerInfo {
   /** Challenges this player can still make in this game. */
   challengesLeft: number;
   connected: boolean;
-  /** True while the player sits out a game they left: their turns are skipped until they rejoin. */
+  /** True while the player sits out a game, because they left or were taken out at the TV: their turns are skipped until they rejoin. */
   away: boolean;
 }
 
@@ -190,8 +190,11 @@ export interface NameChoice {
 /** What a phone is sent. */
 export interface PhoneView extends PublicView {
   role: 'phone';
-  /** The seat this phone holds, or null while it is on the name picker. */
-  me: { id: string; name: string } | null;
+  /**
+   * The seat this phone holds, or null while it is on the name picker.
+   * `removed` is true while the player sits out because the person at the TV took them out.
+   */
+  me: { id: string; name: string; removed: boolean } | null;
   names: NameChoice[];
   /** False once a game has started or the game is full: only existing seats can be taken back. */
   canJoin: boolean;
@@ -204,9 +207,12 @@ export type JoinResult =
   | { ok: true }
   | { ok: false; reason: 'confirm' | 'closed' | 'full' | 'bad-name' };
 
-export type HelloMessage =
-  | { role: 'host' }
-  | { role: 'phone'; token: string | null; weakToken: string | null };
+/**
+ * What a screen says when it connects. `token` is the seat this page was given while it has been
+ * open, so a dropped connection picks up where it was. A page never keeps it after it is closed
+ * or reloaded: a phone only gets a seat when someone taps Join or their name on it.
+ */
+export type HelloMessage = { role: 'host' } | { role: 'phone'; token: string | null };
 
 /** Events a screen sends to the server. */
 export interface ClientToServerEvents {
@@ -227,14 +233,19 @@ export interface ClientToServerEvents {
   rule: (ruling: Ruling) => void;
   /** End the game (or a finished game) and go back to the lobby. */
   backToLobby: () => void;
+  /**
+   * Only the TV: take a player out so the game can go on without them. In the lobby their seat is
+   * given up. During a game they sit out, as if they had left, and can come back.
+   */
+  removePlayer: (seatId: string) => void;
 }
 
 /** Events the server sends to a screen. */
 export interface ServerToClientEvents {
   view: (view: HostView | PhoneView) => void;
-  /** The seat token this phone should keep so it can rejoin after a drop. */
+  /** The seat token this page should keep while it is open, so it can pick up after a dropped connection. */
   seat: (message: { token: string }) => void;
-  /** Another phone took this seat. */
+  /** This phone no longer holds its seat: another phone took it, or the TV removed the player. */
   kicked: (message: { message: string }) => void;
   /** Something the user tried did not work. */
   notice: (message: { message: string }) => void;

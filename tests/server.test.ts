@@ -59,9 +59,14 @@ interface Phone {
   sawSomeoneElsesCard: boolean;
 }
 
-function openPhone(url: string, tokens: { token: string | null; weakToken: string | null } = { token: null, weakToken: null }): Phone {
+/**
+ * Opens a phone page. `hello` is what the page says when it connects: a page that has been open
+ * all along sends the token it was given, and a page that was just opened has none.
+ * `weakToken` is what older versions of the page also sent: a copy kept in the browser.
+ */
+function openPhone(url: string, hello: { token: string | null; weakToken?: string | null } = { token: null }): Phone {
   const phone: Phone = { socket: open(url), view: null, token: null, kicked: null, notice: null, sawSomeoneElsesCard: false };
-  phone.socket.on('connect', () => phone.socket.emit('hello', { role: 'phone', ...tokens }));
+  phone.socket.on('connect', () => phone.socket.emit('hello', { role: 'phone', ...hello }));
   phone.socket.on('view', (view) => {
     const phoneView = view as PhoneView;
     phone.view = phoneView;
@@ -231,7 +236,7 @@ describe('the game server', () => {
     expect(phones.some((phone) => phone.sawSomeoneElsesCard)).toBe(false);
   });
 
-  it('lets a dropped phone take its seat back with the token it kept', async () => {
+  it('gives a seat back to the page that held it, and never seats a phone that just opened the page', async () => {
     const url = await startTestServer();
     const host = openHost(url);
     const first = openPhone(url);
@@ -244,24 +249,33 @@ describe('the game server', () => {
     first.socket.close();
     await waitFor(() => host.view?.players[0]?.connected === false, 'the TV to show Kevin offline');
 
-    // The same browser tab comes back with its token.
-    const back = openPhone(url, { token, weakToken: token });
+    // The same phone opens the page afresh (a new scan of the code, a new tab, a reload). It has
+    // played before, and older versions sent a copy of the token kept in the browser. Even so,
+    // and although Kevin's seat is free to take, it starts on the name screen.
+    const reopened = openPhone(url, { token: null, weakToken: token });
+    await waitFor(() => reopened.view !== null, 'the reopened page to connect');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(reopened.view!.me).toBeNull();
+    expect(reopened.token).toBeNull();
+    expect(host.view!.players[0].connected).toBe(false);
+    reopened.socket.close();
+
+    // A page that stayed open reconnects with the token it was given, and is back in its seat.
+    const back = openPhone(url, { token });
     await waitFor(() => back.view?.me?.name === 'Kevin', 'Kevin to be back');
     await waitFor(() => host.view?.players[0]?.connected === true, 'the TV to show Kevin online');
 
-    // Another tab in the same browser shares the browser's token, but can't take a seat that is in use.
-    const otherTab = openPhone(url, { token: null, weakToken: token });
-    await waitFor(() => otherTab.view !== null, 'the other tab to connect');
-    expect(otherTab.view!.me).toBeNull();
-
     // Picking a name that is in use needs a confirmation; confirming moves the seat.
-    expect(await join(otherTab, 'kevin')).toEqual({ ok: false, reason: 'confirm' });
-    expect(await join(otherTab, 'kevin', true)).toEqual({ ok: true });
+    const other = openPhone(url);
+    await waitFor(() => other.view !== null, 'the other phone to connect');
+    expect(other.view!.me).toBeNull();
+    expect(await join(other, 'kevin')).toEqual({ ok: false, reason: 'confirm' });
+    expect(await join(other, 'kevin', true)).toEqual({ ok: true });
     await waitFor(() => back.kicked !== null, 'the old phone to be told');
-    await waitFor(() => otherTab.view?.me?.name === 'Kevin' && back.view?.me === null, 'the seat to move');
+    await waitFor(() => other.view?.me?.name === 'Kevin' && back.view?.me === null, 'the seat to move');
 
     // The old token no longer works.
-    const stale = openPhone(url, { token, weakToken: null });
+    const stale = openPhone(url, { token });
     await waitFor(() => stale.view !== null, 'the stale phone to connect');
     expect(stale.view!.me).toBeNull();
   });
@@ -335,5 +349,88 @@ describe('the game server', () => {
     phoneOf(phones, turn.playerId).socket.emit('leave');
     await waitFor(() => host.view!.turn!.number === 2, 'the next turn');
     expect(host.view!.turn!.playerId).not.toBe(turn.playerId);
+  });
+
+  it('lets the TV, and only the TV, remove a player from the lobby', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
+    const ann = host.view!.players.find((player) => player.name === 'Ann')!;
+
+    // A phone can't remove anyone.
+    phones[0].socket.emit('removePlayer', ann.id);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(host.view!.players.map((player) => player.name)).toEqual(['Kevin', 'Ann', 'Ben']);
+
+    host.socket.emit('removePlayer', ann.id);
+    await waitFor(() => host.view!.players.length === 2, 'Ann to be gone');
+    expect(host.view!.players.map((player) => player.name)).toEqual(['Kevin', 'Ben']);
+    // Ann's phone is told, and is back on the name screen. It can join again.
+    await waitFor(() => phones[1].kicked !== null && phones[1].view?.me === null, "Ann's phone to be told");
+    expect(phones[1].kicked).toMatch(/removed/);
+    expect(await join(phones[1], 'Ann')).toEqual({ ok: true });
+    await waitFor(() => host.view!.players.length === 3, 'Ann to be back');
+  });
+
+  it('lets the TV take out the player the game is waiting for, so the next player is up', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
+    host.socket.emit('start');
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
+
+    // The player who is up has gone, phone and all. Nobody else can spin for them.
+    const upId = host.view!.turn!.playerId;
+    const upName = host.view!.players.find((player) => player.id === upId)!.name;
+    phoneOf(phones, upId).socket.close();
+    await waitFor(() => host.view!.players.find((player) => player.id === upId)?.connected === false, 'the TV to show them offline');
+    expect(host.view!.turn).toMatchObject({ number: 1, playerId: upId });
+
+    host.socket.emit('removePlayer', upId);
+    await waitFor(() => host.view!.turn!.number === 2, 'the next turn');
+    expect(host.view!.turn!.playerId).not.toBe(upId);
+    expect(host.view!.players.find((player) => player.id === upId)).toMatchObject({ away: true });
+
+    // They come back later on another phone: tapping their name puts them back in the game.
+    const fresh = openPhone(url);
+    await waitFor(() => fresh.view !== null, 'the new phone to connect');
+    expect(fresh.view!.names.find((choice) => choice.name === upName)?.status).toBe('offline');
+    expect(await join(fresh, upName)).toEqual({ ok: true });
+    await waitFor(() => host.view!.players.find((player) => player.id === upId)?.away === false, 'them to be back in the game');
+    expect(fresh.view!.me).toEqual({ id: upId, name: upName, removed: false });
+  });
+
+  it('tells a phone that is still connected that its player was taken out, and lets it rejoin', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
+    host.socket.emit('start');
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
+    const turn = host.view!.turn!;
+    const bystander = host.view!.players.find((player) => player.id !== turn.playerId && player.id !== turn.readerId)!;
+    const phone = phoneOf(phones, bystander.id);
+
+    host.socket.emit('removePlayer', bystander.id);
+    await waitFor(() => phone.view?.me?.removed === true, 'the phone to be told');
+    expect(phone.kicked).toBeNull(); // it keeps its seat, and sits out
+    expect(phone.view!.players.find((player) => player.id === bystander.id)).toMatchObject({ away: true, connected: true });
+    expect(host.view!.turn).toMatchObject({ number: 1, playerId: turn.playerId }); // the turn goes on
+
+    phone.socket.emit('rejoin');
+    await waitFor(() => phone.view?.me?.removed === false, 'the phone to be back in');
+    expect(host.view!.players.find((player) => player.id === bystander.id)).toMatchObject({ away: false });
+  });
+
+  it('ends the game when the TV removes one of the last two players', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann']);
+    host.socket.emit('start');
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
+    const gone = host.view!.players[0];
+    const gonePhone = phoneOf(phones, gone.id);
+
+    host.socket.emit('removePlayer', gone.id);
+    await waitFor(() => host.view?.phase === 'lobby', 'the game to end');
+    expect(host.view!.players.map((player) => player.id)).toEqual([host.view!.players[0].id]);
+    expect(host.view!.players[0].id).not.toBe(gone.id);
+    // The removed player's seat is gone with the game: their phone is back on the name screen.
+    await waitFor(() => gonePhone.kicked !== null && gonePhone.view?.me === null, 'the removed phone to be told');
   });
 });

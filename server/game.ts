@@ -7,6 +7,7 @@ import {
   CATEGORIES,
   DEFAULT_SETTINGS,
   FAMILYS_CHOICE,
+  FEWEST_TO_PLAY,
   isCategory,
   WHEEL,
   type Category,
@@ -27,9 +28,6 @@ const COLORS = ['#b3261e', '#1f4e9c', '#2b7235', '#895a0c', '#6d3aa0', '#ad4712'
 
 const MAX_NAME_LENGTH = 16;
 
-/** A game needs two players: one to answer and one to read. */
-const FEWEST_TO_PLAY = 2;
-
 /**
  * The wheel favors categories that still have new questions. This caps the favor: no category
  * comes up more than this many times as often as it would on a fair wheel.
@@ -48,8 +46,12 @@ export interface Seat {
   blocks: Block[];
   challengesLeft: number;
   connected: boolean;
-  /** True while the player sits out a game they left. Their turns are skipped and they don't read. */
+  /** When this seat's phone went away (ms since 1970), or null while it is connected. */
+  goneSince: number | null;
+  /** True while the player sits out a game. Their turns are skipped and they don't read. */
   away: boolean;
+  /** True if the player sits out because the person at the TV took them out, not because they left. */
+  removed: boolean;
   /** The category of this player's previous turn, so they don't get it twice in a row. */
   lastCategory: Category | null;
 }
@@ -201,7 +203,9 @@ export class Game {
       blocks: [],
       challengesLeft: this.settings.challengesPerGame,
       connected: false,
+      goneSince: Date.now(),
       away: false,
+      removed: false,
       lastCategory: null,
     };
     this.seats.push(seat);
@@ -219,6 +223,19 @@ export class Game {
    * their turns are skipped and someone else reads, until they rejoin. They keep their step.
    */
   leave(seatId: string): Outcome {
+    return this.takeOut(seatId, false);
+  }
+
+  /**
+   * The person at the TV takes a player out, so the game can go on without them. It works just
+   * like leaving: in the lobby the seat is given up, and during a game the player sits out, keeps
+   * their tower and can come back.
+   */
+  remove(seatId: string): Outcome {
+    return this.takeOut(seatId, true);
+  }
+
+  private takeOut(seatId: string, atTheTv: boolean): Outcome {
     const index = this.seats.findIndex((seat) => seat.id === seatId);
     if (index === -1) return fail('That player is not in the game.');
     const seat = this.seats[index];
@@ -226,12 +243,13 @@ export class Game {
     if (this.phase === 'lobby') {
       this.seats.splice(index, 1);
       this.cancelDrop(seat.id);
-      this.log(`${seat.name} left`);
+      this.log(atTheTv ? `${seat.name} was removed at the TV` : `${seat.name} left`);
       return OK;
     }
     if (seat.away) return OK;
     seat.away = true;
-    this.log(`${seat.name} left the game`);
+    seat.removed = atTheTv;
+    this.log(atTheTv ? `${seat.name} was taken out of the game at the TV` : `${seat.name} left the game`);
     if (this.phase !== 'finished') this.carryOnWithout(seat);
     return OK;
   }
@@ -242,6 +260,7 @@ export class Game {
     if (!seat) return fail('That player is not in the game.');
     if (seat.away) {
       seat.away = false;
+      seat.removed = false;
       this.log(`${seat.name} is back in the game`);
     }
     return OK;
@@ -250,6 +269,8 @@ export class Game {
   setConnected(seatId: string, connected: boolean): void {
     const seat = this.seatById(seatId);
     if (!seat) return;
+    if (connected) seat.goneSince = null;
+    else if (seat.connected || seat.goneSince === null) seat.goneSince = Date.now();
     seat.connected = connected;
     if (this.phase === 'lobby') {
       if (connected) this.cancelDrop(seatId);
@@ -275,6 +296,7 @@ export class Game {
     for (const seat of this.seats) {
       this.clearTower(seat);
       seat.away = false;
+      seat.removed = false;
     }
     this.deck.reset();
     this.winnerId = null;
@@ -444,15 +466,21 @@ export class Game {
   }
 
   /**
-   * End the game (or a finished game) and go back to the lobby. Players who left
-   * the game give up their seats; everyone else stays joined for the next game.
+   * End the game (or a finished game) and go back to the lobby. Players who sat out the end of
+   * the game give up their seats, and so does anyone whose phone has been gone for as long as
+   * the lobby allows. Everyone else stays joined for the next game.
    */
   backToLobby(): void {
     this.clearTimer();
     this.phase = 'lobby';
     this.turn = null;
     this.winnerId = null;
-    this.seats = this.seats.filter((seat) => !seat.away);
+    this.seats = this.seats.filter((seat) => {
+      if (seat.away) return false;
+      if (seat.connected || this.dropDelay(seat) > 0) return true;
+      this.log(`${seat.name} had been gone too long and gave up their seat`);
+      return false;
+    });
     for (const seat of this.seats) {
       this.clearTower(seat);
       if (!seat.connected) this.scheduleDrop(seat);
@@ -757,8 +785,14 @@ export class Game {
         this.seats.splice(index, 1);
         this.log(`${seat.name} was gone too long and gave up their seat`);
         this.onChange();
-      }, this.settings.lobbyDropSeconds * 1000),
+      }, this.dropDelay(seat)),
     );
+  }
+
+  /** How much longer (ms) a seat whose phone is gone keeps its place in the lobby. Time gone during a game counts. */
+  private dropDelay(seat: Seat): number {
+    const gone = seat.goneSince === null ? 0 : Date.now() - seat.goneSince;
+    return Math.max(0, this.settings.lobbyDropSeconds * 1000 - gone);
   }
 
   private cancelDrop(seatId: string): void {

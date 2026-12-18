@@ -30,6 +30,12 @@ The question bank has 300 questions (10 per category and difficulty), marked `un
 75 of them have `"reserved": true`: they are held back from the reviewer, who is only asked those in a game. Keep that split when editing questions.
 Publishing is separate from running the workspace; preserve the existing deployment settings unless asked to change them.
 
+## Seats and players
+
+A phone never joins a game by itself. The seat token (`client/src/seatToken.ts`) is kept only in the page's memory, never in `localStorage` or `sessionStorage`. A page that stays open gets its seat back after a dropped connection; a page that was just opened starts on the name screen, and the player taps Join or their name. Do not bring back a stored token or any other automatic joining.
+
+Only the TV page (`/host`) can remove a player (`removePlayer` in `server/app.ts`, `remove` in `server/game.ts`). In the lobby the seat is given up. During a game the player sits out, as if they had left, and can come back. The TV's player list and its "waiting for" note are in `client/src/host/Players.tsx`; `client/src/host/waiting.ts` works out who the game is waiting for.
+
 ## Look and fonts
 
 The look is an old book about Roman building: parchment, ink, gold leaf, marble blocks and a brass wheel. Keep new screens in that style (see "The look" in README.md).

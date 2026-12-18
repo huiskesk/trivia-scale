@@ -1,6 +1,8 @@
-// The first phone screen: type your name and tap Join. The phone remembers the name for next time.
+// The first phone screen: type your name and tap Join. The phone remembers the name for next time,
+// but it never joins by itself: someone has to tap.
 // Names already playing, and the family list, can be tapped instead. During a game only the
-// seated names are shown, so a player whose phone dropped can tap theirs to get back in.
+// seated names are shown, so a player whose phone dropped can tap theirs to get back in. The name
+// this phone used last comes first.
 
 import { useState, type FormEvent } from 'react';
 import type { JoinResult, NameChoice, PhoneView } from '../../../shared/types';
@@ -85,12 +87,17 @@ export function NamePicker({ view, onMessage }: { view: PhoneView; onMessage: (m
 
   // In the lobby, names someone else is playing as can't be tapped by mistake.
   const tappable = view.names.filter((choice) => inGame || choice.status !== 'online');
-  const nameButtons = tappable.length > 0 && (
+  // During a game, the name this phone used last comes first and is drawn wider: it is most
+  // likely the one its owner is looking for.
+  const lastName = readLastName().trim().toLowerCase();
+  const isMine = (choice: NameChoice) => inGame && lastName !== '' && choice.name.trim().toLowerCase() === lastName;
+  const inOrder = [...tappable.filter(isMine), ...tappable.filter((choice) => !isMine(choice))];
+  const nameButtons = inOrder.length > 0 && (
     <div className="name-grid">
-      {tappable.map((choice: NameChoice) => (
+      {inOrder.map((choice: NameChoice) => (
         <button
           key={choice.name}
-          className={cx('name-button', `is-${choice.status}`)}
+          className={cx('name-button', `is-${choice.status}`, isMine(choice) && 'is-mine')}
           disabled={busy || (choice.status === 'free' && !view.canJoin)}
           onClick={() => pick(choice.name)}
         >

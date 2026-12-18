@@ -4,7 +4,7 @@ This is a multiplayer trivia game meant for in-room competitions.
 
 The TV shows the game, and every player uses their own phone. The full plan is in [Trivia Scale Design Doc.md](Trivia%20Scale%20Design%20Doc.md).
 
-**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. Phones that drop can rejoin. The TV plays [sound effects](#sound) and can fill the whole screen. From one game to the next, [nobody is asked a question they have heard](#no-repeats) while there are new ones.
+**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. A phone that drops can [come back](#joining-dropping-out-and-coming-back), and the person at the TV can [take a player out](#removing-a-player-at-the-tv) so the game goes on. The TV plays [sound effects](#sound) and can fill the whole screen. From one game to the next, [nobody is asked a question they have heard](#no-repeats) while there are new ones.
 
 `data/questions.json` holds 300 questions: 10 for each category and difficulty. They are marked `unreviewed` until a person has checked them. See [Reviewing the questions](#reviewing-the-questions).
 
@@ -43,6 +43,28 @@ The **⋯** button at the top of every phone opens a menu:
 
 If fewer than two players are left in a game, it goes back to the lobby.
 
+## Joining, dropping out and coming back
+
+**A phone never joins a game by itself.** Scanning the QR code, opening the page or reloading it always starts on the name screen, however often that phone has played before. A phone gets a seat only when someone taps **Join the game**, or their name, on it.
+
+- **A page that stays open keeps its seat.** When the screen locks or the Wi-Fi blinks, the phone is back in its seat as soon as it reconnects.
+- **A page that was closed or reloaded asks who you are.** Getting back in takes one tap. Before a game, the name box is already filled in with the name the phone used last. During a game, the phone lists the players, with that name at the top.
+- **During a game, only its players can come back.** Nobody new can join until the next game.
+- **In the lobby, a phone that is gone for 2 minutes gives up its seat.** Time gone during a game counts. So when a game ends, a player whose phone left long ago is not carried into the next one.
+
+A browser tab counts as a phone. A practice tab left open on a computer stays in the game as a player until someone closes it or removes that player at the TV.
+
+### Removing a player at the TV
+
+A game stands still while it waits for one person: the player who is up has to spin and pick, and the reader has to rule on the answer. When that person has left the room, or nobody knows whose phone it is, the person at the TV's computer can take them out.
+
+- **Players**, in the bar at the top of the stage, lists everyone: who is up, who reads, whose phone is not connected and who is sitting out. The **P** key opens and closes it. Each player has a **Remove** button. Click it, and the panel says what removing will do. A second click does it.
+- **The TV speaks up by itself.** When the game has waited 5 seconds for someone whose phone is not connected, a note at the bottom of the stage names them and offers to remove them. When their phone is connected, the note comes after 45 seconds, and a reader is left alone while the answer clock runs.
+- **Before a game,** removing a player gives up their seat. Their phone goes back to the name screen and can join again.
+- **During a game,** removing works like [Leave the game](#the-phone-menu). The player's turns are skipped and they don't read, but their tower stays. If they were up, the next player is up. If they were reading, someone else reads and the answer clock starts again.
+- **A removed player can come back:** with **Rejoin the game** on their phone, or by tapping their name on a phone that has just opened the page.
+- **Only the TV page can remove a player.** Phones can't.
+
 ## No repeats
 
 The game keeps a list of every question it asks: which one, when, who was playing, who had to answer, and how the reader ruled. It uses the list so that nobody is asked a question they have heard before.
@@ -64,7 +86,7 @@ The game keeps a list of every question it asks: which one, when, who was playin
 3. Open the TV screen: in the Webview, add `/host` to the address, or open the address in a new browser tab and add `/host`. Mirror that tab to the TV with AirPlay (or use an HDMI cable).
    - Click the brass **Turn sound on** button (the TV page is silent until someone clicks it).
    - Click the **Full screen** button next to it, or press **F**, so the game fills the screen. This works best in a browser tab of its own, not in the Webview.
-4. Each player scans the QR code on the TV with their phone camera, types their name and taps **Join the game**. The phone remembers the name for next time.
+4. Each player scans the QR code on the TV with their phone camera, types their name and taps **Join the game**. The phone remembers the name for next time, but it [never joins by itself](#joining-dropping-out-and-coming-back).
 5. When everyone is in, click **Start game** on the TV, or tap **Start the game** on any player's phone.
 
 The Run button's address works while the Replit workspace is open. For game night, click **Publish** and choose **Reserved VM**, so the game has a fixed address and stays on. Phones can then join without a Replit login. Don't choose Autoscale: the game lives in the server's memory, so it needs one copy that never sleeps.
@@ -95,7 +117,7 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-118 tests check the rules:
+142 tests check the rules:
 
 - Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
@@ -104,6 +126,10 @@ npm test
 - Challenges: one each, who can be challenged, what a right and a wrong answer do, and who reads.
 - The reviewer is only asked the held-back questions. The others get one only when they have heard the rest of that category.
 - Leaving and rejoining mid-game.
+- A phone never joins by itself: only a page that is still open gets its seat back, and a page that has just loaded has nothing to send.
+- Removing a player at the TV: only the TV can do it, the next player is up or someone else reads, the tower stays, the player can come back, and too few players ends the game.
+- When a game ends, a seat whose phone has been gone for 2 minutes is given up at once.
+- When the TV says who the game is waiting for, and when it keeps quiet.
 - No question is asked twice in a game, and the 300 questions are in the right format.
 - No repeats from game to game: a question nobody playing has heard comes first, then the one heard longest ago. It goes by who is playing, and a player who has left the game hears nothing.
 - The wheel passes over a category the players have used up, without letting the last fresh category take over.
@@ -112,11 +138,11 @@ npm test
 - When the wheel clicks: the clicks only ever slow down, and each one falls as a wedge passes the pointer.
 - When the clock ticks, and how each screen keeps its countdown in step with the server.
 
-Some tests start the real server, connect a TV and phones, and play a whole game to the top, two games in a row without a repeated question, and a challenge from one tower to another.
+Some tests start the real server, connect a TV and phones, and play a whole game to the top, two games in a row without a repeated question, and a challenge from one tower to another. They also remove players from the TV, in the lobby and in the middle of a turn.
 
 ### Try it on one computer
 
-Open `/host` in one browser window and `/play` in three other tabs or windows. Each tab can be a different player. Type a different name in each, then click **Start game**. Each tab shows that player's phone screen. To flick the wheel with a mouse, drag it round and let go while still moving.
+Open `/host` in one browser window and `/play` in three other tabs or windows. Each tab can be a different player. Type a different name in each, then click **Start game**. Each tab shows that player's phone screen. To flick the wheel with a mouse, drag it round and let go while still moving. Close the practice tabs afterwards: a tab that stays open stays in the game as a player.
 
 ### Play-test with a TV and three phones
 
@@ -131,7 +157,10 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 - [ ] **Correct** drops a block of 1, 2 or 3 steps onto the player's tower, in the color of the category. **Not quite** adds nothing. **Skip: bad question** deals a new question.
 - [ ] If nobody taps anything for 30 seconds, the TV says "Time's up!" and waits for the reader. The clock ticks through its last 5 seconds, then a gong sounds.
 - [ ] The wheel clicks as it spins: a quick, even rattle that slows down smoothly with the wheel. A right answer and a wrong answer each have their own sound. Phones stay silent. The speaker button on the TV (or **M**) mutes it all.
-- [ ] Lock a phone or close its tab mid-game. The TV marks the player offline. Unlock the phone, or rescan the small **Rejoin** code on the TV and tap your name, and the player is back in their seat.
+- [ ] Lock a phone mid-game. The TV marks the player offline. Unlock it, and the player is back in their seat.
+- [ ] Reload the page on a phone, or scan the QR code again. The phone asks who you are and does not join by itself. During a game, your own name is at the top: tap it, and you are back in your seat. The small **Rejoin** code on the TV opens the same page.
+- [ ] Close a phone's tab while that player is up. After 5 seconds the TV says that their phone is not connected and offers to remove them. Remove them: the next player is up, and their tower stays.
+- [ ] Click **Players** on the TV, or press **P**. It lists everyone. Remove a player in the lobby: their phone goes back to the name screen.
 - [ ] **Challenge:** once another tower is taller than yours, the **Challenge** button under your wheel lights up. Tap it, pick a block and tap **Challenge!** The TV shows who challenges whom, and for which block.
 - [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, your challenge mark (the gold diamond) goes hollow, and on your next turn the **Challenge** button is gone.
 - [ ] On a phone, tap **⋯**, then **Leave the game**. The TV marks the player away and skips their turns. **Rejoin the game** brings them back with the same tower.
@@ -178,7 +207,8 @@ The held-back set is small, so it runs out of [new questions](#no-repeats) first
 - **The towers, on the left.** Each player has a lane, in turn order. Their blocks stack up from the floor toward the gold line at step 16, and a token with their initials stands on top with the tower's height. Each block is marble in the color of its category, carries the category's icon, and is 1, 2 or 3 steps tall. The scale beside the towers is in Roman numerals. Under each lane are the player's name, a tag (**Up**, **Reads**, **Defends**, **Offline** or **Away**) and the challenges they have left.
 - **While a question is live,** a dashed outline on the tower shows the block the player is going for. A right answer drops the block into it. In a challenge, the block at stake has a gold ring round it on the other tower, and flies across if the challenger is right.
 - **The stage, on the right.** It shows what is happening now: the QR code to join, the wheel, the Player's Choice and Family's Choice boards, the blocks to pick from, the answer clock, the challenge, the answer, and the winner, whose token is crowned with laurel.
-- **The bar at the top of the stage** shows the turn number (in Roman numerals), the **Sound** and **Full screen** buttons, **End game** and the small **Rejoin** code.
+- **The bar at the top of the stage** shows the turn number (in Roman numerals), the **Sound** and **Full screen** buttons, **Players**, **End game** and the small **Rejoin** code. **Players** lists everyone in the game and can [remove a player](#removing-a-player-at-the-tv).
+- **A note at the bottom of the stage** says who the game is waiting for, when it has waited a while.
 
 ### Full screen
 
@@ -251,8 +281,11 @@ client/              React front end (built with Vite)
   src/serverClock.ts keeps every screen's countdown in step with the server's clock
   src/ui.tsx         parts every screen uses: blocks, tokens, category colors, the backdrop, confetti
   src/icons.tsx      the game's own icons
+  src/seatToken.ts   the seat a phone's page holds, for as long as the page stays open
   src/host/          the TV screen: the towers (Towers.tsx) and the stage (HostApp.tsx),
-                     its sound (sound.ts plays, soundCues.ts decides what and when) and fullscreen.ts
+                     its sound (sound.ts plays, soundCues.ts decides what and when), fullscreen.ts,
+                     and the player list with its Remove buttons (Players.tsx; waiting.ts works out
+                     who the game is waiting for)
   src/play/          the phone screen: name entry, the wheel, the challenge picker, the votes,
                      the reader's view, the towers and the menu
   src/styles/        theme.css (every screen), tv.css and phone.css
@@ -260,7 +293,8 @@ client/              React front end (built with Vite)
   src/textures/      the paper grain and the marble veins
   src/sounds/        the sound effects
 server/
-  game.ts            the rules: turn order, the wheel, votes, reader, blocks, challenges, ruling, leaving, winner
+  game.ts            the rules: turn order, the wheel, votes, reader, blocks, challenges, ruling, leaving,
+                     removing a player, winner
   questions.ts       checks the question file and deals the questions: new ones first, then the one heard longest ago
   history.ts         the list of every question asked, and who was playing to hear it
   views.ts           what each screen may see (the question goes only to the reader)
@@ -284,8 +318,11 @@ tests/               automated tests
 These come in later phases of the design doc:
 
 - **Phase 2:** Back/Doubt bets, chips and cash-in, Double Down, the streak bonus.
-- **Phase 3:** the Summit Question, the full game-over screen, pausing when a key player drops, the host control panel, saved snapshots. For now, the first tower to reach the top wins.
+- **Phase 3:** the Summit Question, the full game-over screen, pausing the clock when a key player drops, the rest of the host control panel, saved snapshots. For now, the first tower to reach the top wins. The TV already says who the game is waiting for and can [remove a player](#removing-a-player-at-the-tv).
 - **Phase 4:** AI-generated, fact-checked questions, and a list of heard questions that survives a restart. The review page, the held-back set and the [list of heard questions](#no-repeats) exist now, in a simple form.
 - **Phase 5:** music, team mode and the question-text-on-TV setting. The sound effects exist now.
 
-Towers of blocks and challenges are not in the design doc. They were added after play-testing. In the design doc a player only ever risks their own progress; a challenge changes that, since it can take a block from another player.
+Two things differ from the design doc. Both changed after play-testing:
+
+- **Towers of blocks and challenges** are not in the design doc. In the design doc a player only ever risks their own progress; a challenge changes that, since it can take a block from another player.
+- **Seat tokens.** In the design doc each phone keeps a seat token in the browser and gets its seat back by itself. That put a phone back in as an old practice player, and the game then waited for a player nobody could find. Now a page keeps its token only while it stays open, and a phone that opens the page [taps a name to get in](#joining-dropping-out-and-coming-back).

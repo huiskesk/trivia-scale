@@ -96,4 +96,21 @@ describe('what each screen can see', () => {
     expect(view.names.find((choice) => choice.name === game.seats[0].name)?.status).toBe('online');
     expect(view.names.find((choice) => choice.name === game.seats[1].name)?.status).toBe('offline');
   });
+
+  it('tells a phone whether its player left the game or was taken out at the TV', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben', 'Cy']);
+    const [playing, left, removed] = game.seats.filter((seat) => seat.id !== game.turn!.playerId);
+    game.leave(left.id);
+    game.remove(removed.id);
+    expect(phoneView(game, playing.id).me).toEqual({ id: playing.id, name: playing.name, removed: false });
+    expect(phoneView(game, left.id).me).toEqual({ id: left.id, name: left.name, removed: false });
+    expect(phoneView(game, removed.id).me).toEqual({ id: removed.id, name: removed.name, removed: true });
+    // Every screen sees both of them sitting out. Only the phone itself is told why.
+    const tv = hostView(game, null);
+    expect(tv.players.filter((player) => player.away).map((player) => player.id).sort()).toEqual([left.id, removed.id].sort());
+    expect(JSON.stringify(tv)).not.toContain('removed');
+
+    game.rejoin(removed.id);
+    expect(phoneView(game, removed.id).me).toEqual({ id: removed.id, name: removed.name, removed: false });
+  });
 });
