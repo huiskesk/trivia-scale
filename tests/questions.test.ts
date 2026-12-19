@@ -4,23 +4,22 @@ import { validateQuestions } from '../server/questions';
 import { questions } from './helpers';
 
 describe('the question file', () => {
-  it('has 300 questions: 10 for every category and difficulty', () => {
-    expect(questions).toHaveLength(300);
+  it('has 600 questions: 20 for every category and difficulty', () => {
+    expect(questions).toHaveLength(600);
     for (const category of CATEGORIES) {
       for (const difficulty of DIFFICULTIES) {
         const matching = questions.filter((q) => q.category === category && q.difficulty === difficulty);
-        expect(matching, `${category} / ${difficulty}`).toHaveLength(10);
+        expect(matching, `${category} / ${difficulty}`).toHaveLength(20);
       }
     }
   });
 
-  it('holds back 75 questions from the reviewer: 2 or 3 for every category and difficulty', () => {
-    expect(questions.filter((q) => q.reserved)).toHaveLength(75);
+  it('holds back 150 questions from the reviewer: 5 for every category and difficulty', () => {
+    expect(questions.filter((q) => q.reserved)).toHaveLength(150);
     for (const category of CATEGORIES) {
       for (const difficulty of DIFFICULTIES) {
         const held = questions.filter((q) => q.reserved && q.category === category && q.difficulty === difficulty);
-        expect(held.length, `${category} / ${difficulty}`).toBeGreaterThanOrEqual(2);
-        expect(held.length, `${category} / ${difficulty}`).toBeLessThanOrEqual(3);
+        expect(held, `${category} / ${difficulty}`).toHaveLength(5);
       }
     }
   });
@@ -36,6 +35,12 @@ describe('the question file', () => {
       expect(q.source === '' || q.source.startsWith('http'), q.id).toBe(true);
       expect(q.status).toBe('unreviewed');
     }
+  });
+
+  it('stores the page that confirmed the answer for every question from the second 300 on', () => {
+    const later = questions.filter((q) => Number(q.id.slice(-4)) > 10);
+    expect(later).toHaveLength(300);
+    for (const q of later) expect(q.source, q.id).toMatch(/^https:\/\//);
   });
 
   it('never repeats an answer', () => {

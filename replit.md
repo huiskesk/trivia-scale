@@ -26,8 +26,9 @@ Keep the existing `client/`, `server/`, `shared/`, `data/`, and `tests/` structu
 The running game is held in server memory. Restarting the server clears it.
 So is the list of questions asked and who heard them (`server/history.ts`). The deck in `server/questions.ts` uses it to deal questions nobody playing has heard, then the one heard longest ago, so a restart or a new published version makes every question count as new again. Nothing is written to disk or to a database yet.
 Questions are in `data/questions.json`; the name list and the reviewer's name are in `data/family.json`.
-The question bank has 300 questions (10 per category and difficulty), marked `unreviewed` until a person checks them.
-75 of them have `"reserved": true`: they are held back from the reviewer, who is only asked those in a game. Keep that split when editing questions.
+The question bank has 600 questions (20 per category and difficulty), marked `unreviewed` until a person checks them.
+150 of them have `"reserved": true` (5 per category and difficulty): they are held back from the reviewer, who is only asked those in a game. Keep that split when editing questions.
+Questions with ids ending `0011` and up each store the page that confirmed the answer in `source`. Do the same for new questions.
 Publishing is separate from running the workspace; preserve the existing deployment settings unless asked to change them.
 
 ## Seats and players

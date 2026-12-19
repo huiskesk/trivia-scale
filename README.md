@@ -6,7 +6,7 @@ The TV shows the game, and every player uses their own phone. The full plan is i
 
 **Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. A phone that drops can [come back](#joining-dropping-out-and-coming-back), and the person at the TV can [take a player out](#removing-a-player-at-the-tv) so the game goes on. The TV plays [sound effects](#sound) and can fill the whole screen. From one game to the next, [nobody is asked a question they have heard](#no-repeats) while there are new ones.
 
-`data/questions.json` holds 300 questions: 10 for each category and difficulty. They are marked `unreviewed` until a person has checked them. See [Reviewing the questions](#reviewing-the-questions).
+`data/questions.json` holds 600 questions: 20 for each category and difficulty. They are marked `unreviewed` until a person has checked them. See [Reviewing the questions](#reviewing-the-questions).
 
 ## How a turn works
 
@@ -77,7 +77,7 @@ The game keeps a list of every question it asks: which one, when, who was playin
 
 **The list lives in the server's memory.** It lasts from game to game for as long as the server keeps running. Restarting the server, or publishing a new version, clears it: every question counts as new again. Keeping the list across restarts is the next step.
 
-**300 questions do not last long.** A game with four players asks about 50. In a simulated run of games with the same four players, a question came back about once in the third game, 4 times in the fourth and 11 times in the fifth. From the sixth game on, about every other question had been heard before. When everyone mostly picks Hard, the 100 Hard questions are used up during the fourth game. A bigger pile of questions is the cure.
+**600 questions last about eight games.** A game with four players asks about 50. In a simulated run of games with the same four players, fewer than one question in all came back over the first seven games. Then 1 or 2 came back in the eighth game, 4 in the ninth, 8 in the tenth and 16 in the eleventh. From the twelfth game on, about every other question had been heard before. When everyone mostly picks Hard, the 200 Hard questions start to run out in the sixth game and are used up in the seventh. With the first 300 questions alone, repeats began in the third game.
 
 ## Run it on Replit
 
@@ -117,7 +117,7 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-142 tests check the rules:
+143 tests check the rules:
 
 - Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
@@ -130,7 +130,7 @@ npm test
 - Removing a player at the TV: only the TV can do it, the next player is up or someone else reads, the tower stays, the player can come back, and too few players ends the game.
 - When a game ends, a seat whose phone has been gone for 2 minutes is given up at once.
 - When the TV says who the game is waiting for, and when it keeps quiet.
-- No question is asked twice in a game, and the 300 questions are in the right format.
+- No question is asked twice in a game, and the 600 questions are in the right format. Every question from the second 300 has a source link.
 - No repeats from game to game: a question nobody playing has heard comes first, then the one heard longest ago. It goes by who is playing, and a player who has left the game hears nothing.
 - The wheel passes over a category the players have used up, without letting the last fresh category take over.
 - Only the reader's phone is ever sent the question.
@@ -192,15 +192,26 @@ Restart the game server after editing (in Replit, press Stop, then Run).
 
 One player can review the questions and still play. `data/family.json` names that player as the `reviewer` (Kevin, for now).
 
-- **225 questions are for review.** The reviewer reads them on the review page: a private page in Claude called **Trivia Scale · Question review**. For each question they choose Keep, Fix or Cut, say whether it felt too easy or too hard, and can add tags and a note. The page saves this feedback, and it steers the next round of questions.
-- **75 questions are held back.** They have `"reserved": true` in `data/questions.json`: 2 or 3 for each category and difficulty. They are not on the review page. In a game, the reviewer's own turns get only these questions. So the reviewer is never asked a question they have reviewed. The other players get a held-back question only when they have heard every other question in that category and difficulty.
+- **450 questions are for review.** The reviewer reads them on the review page: a private page in Claude called **Trivia Scale · Question review**. For each question they choose Keep, Fix or Cut, say whether it felt too easy or too hard, and can add tags and a note. The page saves this feedback, and it steers the next round of questions.
+- **150 questions are held back.** They have `"reserved": true` in `data/questions.json`: 5 for each category and difficulty. They are not on the review page. In a game, the reviewer's own turns get only these questions. So the reviewer is never asked a question they have reviewed. The other players get a held-back question only when they have heard every other question in that category and difficulty.
 
 For this to work:
 
 - The reviewer joins the game under the same name as in `data/family.json`.
 - The reviewer does not read the reserved questions in `data/questions.json`.
 
-The held-back set is small, so it runs out of [new questions](#no-repeats) first. Once the reviewer has heard a category's 2 or 3 held-back questions at one difficulty, the one heard longest ago comes back. If all of them come up in a single game, the reviewer gets a held-back question from another category instead. After three or four game nights the reviewer will have heard most of the 75.
+The held-back set is small, so it runs out of [new questions](#no-repeats) first. Once the reviewer has heard a category's 5 held-back questions at one difficulty, the one heard longest ago comes back. If all of them come up in a single game, the reviewer gets a held-back question from another category instead. After six or seven game nights the reviewer will have heard most of the 150.
+
+### Where the questions come from
+
+- **The first 300** have ids that end in `0001` to `0010`. 128 of them have a `source` link.
+- **The second 300** have ids that end in `0011` to `0020`. They were made the way the design doc describes, with the first 300 as the model:
+  1. **Written.** 12 candidates for each category and difficulty: 360 in all.
+  2. **Fact-checked.** A second pass answered each candidate without seeing its answer, then confirmed the answer on a Wikipedia page. It rejected one candidate and corrected 17 of the questions that made it in.
+  3. **Chosen.** The best 10 of each 12, all at the level that both the writer and the checker gave them.
+  4. **Edited.** Two more passes read the chosen questions next to the first 300. They looked for repeated facts, questions that give each other away, wrong levels and unclear wording. One question was swapped for a checked spare, and three got small changes.
+- Every question in the second 300 stores the page that confirmed it in `source`. A script checked that the page holds the answer, and that the years and numbers in each question appear on the pages its checker read.
+- No person has reviewed the second 300 yet. They are `unreviewed`, like the first.
 
 ## The TV screen
 
@@ -319,7 +330,7 @@ These come in later phases of the design doc:
 
 - **Phase 2:** Back/Doubt bets, chips and cash-in, Double Down, the streak bonus.
 - **Phase 3:** the Summit Question, the full game-over screen, pausing the clock when a key player drops, the rest of the host control panel, saved snapshots. For now, the first tower to reach the top wins. The TV already says who the game is waiting for and can [remove a player](#removing-a-player-at-the-tv).
-- **Phase 4:** AI-generated, fact-checked questions, and a list of heard questions that survives a restart. The review page, the held-back set and the [list of heard questions](#no-repeats) exist now, in a simple form.
+- **Phase 4:** AI-generated, fact-checked questions, and a list of heard questions that survives a restart. The second 300 questions were [made and fact-checked this way](#where-the-questions-come-from). The review page, the held-back set and the [list of heard questions](#no-repeats) exist now, in a simple form.
 - **Phase 5:** music, team mode and the question-text-on-TV setting. The sound effects exist now.
 
 Two things differ from the design doc. Both changed after play-testing:
