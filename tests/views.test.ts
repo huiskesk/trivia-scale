@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FAMILYS_CHOICE } from '../shared/config';
 import { hostView, phoneView } from '../server/views';
-import { giveTower, playUntilWedge, spinToCategory, startedGame } from './helpers';
+import { giveTower, newGame, playUntilWedge, spinToCategory, startedGame } from './helpers';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -112,5 +112,83 @@ describe('what each screen can see', () => {
 
     game.rejoin(removed.id);
     expect(phoneView(game, removed.id).me).toEqual({ id: removed.id, name: removed.name, removed: false });
+  });
+
+  it('tells the TV, and only the TV, about the last call', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    expect(hostView(game, null).lastCall).toBeNull();
+    const { playerId, readerId } = game.turn!;
+    const category = spinToCategory(game);
+    game.chooseDifficulty(playerId, 'hard');
+    game.rule(readerId, 'wrong');
+
+    expect(hostView(game, null).lastCall).toEqual({
+      turn: 1,
+      playerId,
+      category,
+      difficulty: 'hard',
+      result: 'wrong',
+      size: 3,
+      targetId: null,
+      changed: false,
+    });
+    for (const seat of game.seats) expect('lastCall' in phoneView(game, seat.id), seat.name).toBe(false);
+
+    game.changeLastCall(1, 'correct');
+    expect(hostView(game, null).lastCall).toMatchObject({ turn: 1, result: 'correct', changed: true });
+    expect(hostView(game, null).players.find((player) => player.id === playerId)).toMatchObject({ step: 3 });
+    expect(phoneView(game, readerId).players.find((player) => player.id === playerId)).toMatchObject({ step: 3 });
+  });
+
+  it('names the player whose block was at stake when the last call was a challenge', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const { playerId, readerId } = game.turn!;
+    const [block] = giveTower(game, readerId, [['Sports', 'medium']]);
+    game.challenge(playerId, readerId, block.id);
+    game.rule(game.turn!.readerId, 'correct');
+    expect(hostView(game, null).lastCall).toEqual({
+      turn: 1,
+      playerId,
+      category: 'Sports',
+      difficulty: 'medium',
+      result: 'correct',
+      size: 2,
+      targetId: readerId,
+      changed: false,
+    });
+  });
+
+  it('keeps the answer hidden when a change at the TV ends the game in the middle of a question', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const { playerId, readerId } = game.turn!;
+    const bystander = game.seats.find((seat) => seat.id !== playerId && seat.id !== readerId)!;
+    giveTower(game, bystander.id, [
+      ['History', 'hard'],
+      ['Science', 'hard'],
+      ['Sports', 'hard'],
+      ['Geography', 'hard'],
+      ['Literature', 'hard'],
+    ]);
+    spinToCategory(game);
+    game.chooseDifficulty(playerId, 'medium');
+    const question = game.turn!.question!;
+    expect(phoneView(game, readerId).card).not.toBeNull();
+
+    game.addBlock(bystander.id, 'Technology', 'easy');
+    expect(game.phase).toBe('finished');
+    for (const view of [...game.seats.map((seat) => phoneView(game, seat.id)), hostView(game, null)]) {
+      expect(view.winnerId).toBe(bystander.id);
+      expect(view.turn!.answer).toBeNull();
+      expect(JSON.stringify(view)).not.toContain(question.question);
+    }
+    expect(phoneView(game, readerId).card).toBeNull();
+  });
+
+  it('sends every screen the length of the game', () => {
+    const game = newGame();
+    expect(hostView(game, null).rules.trackLength).toBe(16);
+    game.setGameLength(12);
+    expect(hostView(game, null).rules.trackLength).toBe(12);
+    expect(phoneView(game, null).rules.trackLength).toBe(12);
   });
 });

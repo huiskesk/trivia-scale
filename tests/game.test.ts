@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATEGORIES, DIFFICULTIES, FAMILYS_CHOICE, PLAYERS_CHOICE, WHEEL, type Category } from '../shared/config';
-import type { Game } from '../server/game';
+import { CATEGORIES, DIFFICULTIES, FAMILYS_CHOICE, GAME_LENGTHS, PLAYERS_CHOICE, WHEEL, type Category } from '../shared/config';
+import type { Game, Seat } from '../server/game';
 import { QuestionHistory } from '../server/history';
 import {
   giveTower,
@@ -1024,6 +1024,535 @@ describe('the wheel and questions heard before', () => {
     expect(spins.Ann).toBeGreaterThan(200);
     expect(landedOnHistory.Kevin).toBe(0);
     expect(landedOnHistory.Ann).toBeGreaterThan(10);
+  });
+});
+
+describe('the length of a game', () => {
+  it('is 16 steps, unless the TV picks another even number from 10 to 20 before the game starts', () => {
+    const game = newGame();
+    expect(game.settings.trackLength).toBe(16);
+    expect(GAME_LENGTHS).toEqual([10, 12, 14, 16, 18, 20]);
+    for (const steps of GAME_LENGTHS) {
+      expect(game.setGameLength(steps)).toEqual({ ok: true });
+      expect(game.settings.trackLength).toBe(steps);
+    }
+    game.setGameLength(14);
+    for (const bad of [8, 9, 11, 13, 15, 22, 0, -12, 12.5, Number.NaN, '12', null, undefined, [12]]) {
+      expect(game.setGameLength(bad).ok, String(bad)).toBe(false);
+      expect(game.settings.trackLength).toBe(14);
+    }
+  });
+
+  it('cannot be changed once a game is under way, and stays for the next game', () => {
+    const game = newGameWith(['Kevin', 'Ann'], new QuestionHistory());
+    game.setGameLength(10);
+    game.start();
+    expect(game.setGameLength(20)).toEqual({ ok: false, error: 'The length of a game can only be changed before it starts.' });
+    expect(game.settings.trackLength).toBe(10);
+
+    // Not while a winner is on the screen either.
+    for (let i = 0; i < 4; i++) {
+      playTurn(game, 'hard', 'correct');
+      if (game.phase !== 'finished') playTurn(game, 'easy', 'wrong');
+    }
+    expect(game.phase).toBe('finished');
+    expect(game.setGameLength(20).ok).toBe(false);
+
+    game.backToLobby();
+    expect(game.settings.trackLength).toBe(10);
+    expect(game.setGameLength(20)).toEqual({ ok: true });
+    expect(game.settings.trackLength).toBe(20);
+  });
+
+  it('ends a short game at 10 steps and a long one only at 20', () => {
+    for (const [steps, winningTurn] of [
+      [10, 4], // Hard answers: 3, 6, 9, then 12 is over the top at 10
+      [20, 7], // 3, 6, 9, 12, 15, 18, then 21 is over the top at 20
+    ]) {
+      const game = newGameWith(['Kevin', 'Ann'], new QuestionHistory());
+      game.setGameLength(steps);
+      game.start();
+      const leader = game.seatById(game.turn!.playerId)!;
+      for (let turn = 1; turn < winningTurn; turn++) {
+        playTurn(game, 'hard', 'correct');
+        expect(game.phase, `${steps} steps, the leader at ${leader.step}`).toBe('spin');
+        playTurn(game, 'easy', 'wrong');
+      }
+      expect(leader.step).toBe(3 * (winningTurn - 1));
+      expect(leader.step).toBeLessThan(steps);
+      playTurn(game, 'hard', 'correct');
+      expect(game.phase).toBe('finished');
+      expect(game.winnerId).toBe(leader.id);
+      expect(leader.step).toBe(3 * winningTurn);
+    }
+  });
+});
+
+describe('putting a wrong call right at the TV', () => {
+  /** A three-player game: who is up, who reads for them, and the third player, who is up next. */
+  function threePlayers() {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    const up = game.seatById(game.turn!.playerId)!;
+    const reader = game.seatById(game.turn!.readerId)!;
+    const third = game.seats.find((seat) => seat !== up && seat !== reader)!;
+    return { game, up, reader, third };
+  }
+
+  /** The player who is up spins and picks a difficulty, and the reader makes the call. The reveal is left running. */
+  function answer(game: Game, difficulty: 'easy' | 'medium' | 'hard', ruling: 'correct' | 'wrong'): void {
+    const turn = game.turn!;
+    spinToCategory(game);
+    game.chooseDifficulty(turn.playerId, difficulty);
+    expect(game.rule(turn.readerId, ruling)).toEqual({ ok: true });
+  }
+
+  /** A two-player game in which the first player's tower stands at 15, one Hard answer from the top, and they are up. */
+  function nearTheTop(): { game: Game; leader: Seat; other: Seat } {
+    const game = startedGame(['Kevin', 'Ann']);
+    const leader = game.seatById(game.turn!.playerId)!;
+    const other = game.seats.find((seat) => seat !== leader)!;
+    for (let i = 0; i < 5; i++) {
+      playTurn(game, 'hard', 'correct');
+      playTurn(game, 'easy', 'wrong');
+    }
+    expect(leader.step).toBe(15);
+    expect(game.turn).toMatchObject({ number: 11, playerId: leader.id });
+    return { game, leader, other };
+  }
+
+  const lastEntry = (game: Game) => game.history.entries[game.history.entries.length - 1];
+
+  it('remembers the latest call of the game, and none before the first one or in the lobby', () => {
+    const game = startedGame(['Kevin', 'Ann', 'Ben']);
+    expect(game.lastCall).toBeNull();
+    const first = game.turn!;
+    answer(game, 'hard', 'correct');
+    expect(game.lastCall).toMatchObject({
+      turn: 1,
+      playerId: first.playerId,
+      category: first.category,
+      difficulty: 'hard',
+      result: 'correct',
+      size: 3,
+      challenge: null,
+      changed: false,
+    });
+    vi.advanceTimersByTime(7_000);
+    const second = game.turn!;
+    answer(game, 'easy', 'wrong');
+    expect(game.lastCall).toMatchObject({ turn: 2, playerId: second.playerId, difficulty: 'easy', result: 'wrong', size: 1 });
+
+    game.backToLobby();
+    expect(game.lastCall).toBeNull();
+    expect(game.changeLastCall(2, 'correct').ok).toBe(false);
+    game.start();
+    expect(game.lastCall).toBeNull();
+    expect(game.changeLastCall(2, 'correct')).toEqual({ ok: false, error: 'There is no call to change yet.' });
+  });
+
+  it('changes Correct to Not quite during the reveal: the block comes off and every screen is shown the new call', () => {
+    const { game, up } = threePlayers();
+    const turn = game.turn!;
+    answer(game, 'hard', 'correct');
+    expect(up.step).toBe(3);
+    expect(lastEntry(game).result).toBe('correct');
+    vi.advanceTimersByTime(5_000); // most of the reveal has gone by
+
+    expect(game.changeLastCall(1, 'wrong')).toEqual({ ok: true });
+    expect(up.blocks).toEqual([]);
+    expect(up.step).toBe(0);
+    expect(game.phase).toBe('reveal');
+    expect(turn).toMatchObject({ result: 'wrong', block: null, fromStep: 0, toStep: 0 });
+    expect(game.lastCall).toMatchObject({ turn: 1, result: 'wrong', changed: true, block: null });
+    expect(lastEntry(game).result).toBe('wrong');
+
+    // The changed reveal stays up for its full time, then the next player is up as usual.
+    vi.advanceTimersByTime(5_000);
+    expect(game.phase).toBe('reveal');
+    vi.advanceTimersByTime(2_000);
+    expect(game.phase).toBe('spin');
+    expect(game.turn!.number).toBe(2);
+  });
+
+  it('changes Not quite to Correct after the game has moved on: the block is added and the turn under way carries on', () => {
+    const { game, up, third } = threePlayers();
+    const category = spinToCategory(game);
+    game.chooseDifficulty(up.id, 'medium');
+    game.rule(game.turn!.readerId, 'wrong');
+    vi.advanceTimersByTime(7_000);
+    spinWheel(game); // the next player is in the middle of their turn
+    const phase = game.phase;
+    expect(game.turn).toMatchObject({ number: 2, playerId: third.id });
+
+    expect(game.changeLastCall(1, 'correct')).toEqual({ ok: true });
+    expect(up.blocks).toHaveLength(1);
+    expect(up.blocks[0]).toMatchObject({ category, difficulty: 'medium', size: 2, wonFrom: null });
+    expect(up.step).toBe(2);
+    expect(game.lastCall).toMatchObject({ turn: 1, result: 'correct', changed: true, block: up.blocks[0] });
+    expect(game.history.entries[0].result).toBe('correct');
+    expect(game.phase).toBe(phase);
+    expect(game.turn).toMatchObject({ number: 2, playerId: third.id, result: null });
+
+    // And it can be changed back: it is the reader's own call again.
+    expect(game.changeLastCall(1, 'wrong')).toEqual({ ok: true });
+    expect(up.blocks).toEqual([]);
+    expect(up.step).toBe(0);
+    expect(game.lastCall).toMatchObject({ turn: 1, result: 'wrong', changed: false, block: null });
+    expect(game.history.entries[0].result).toBe('wrong');
+  });
+
+  it('does nothing on a second click, and refuses a call that is no longer the last one', () => {
+    const { game, up, third } = threePlayers();
+    playTurn(game, 'easy', 'correct');
+    expect(game.changeLastCall(1, 'wrong')).toEqual({ ok: true });
+    expect(game.changeLastCall(1, 'wrong')).toEqual({ ok: true });
+    expect(up.step).toBe(0);
+    expect(game.changeLastCall(1, 'correct')).toEqual({ ok: true });
+    expect(game.changeLastCall(1, 'correct')).toEqual({ ok: true });
+    expect(up.blocks).toHaveLength(1);
+    expect(game.changeLastCall(1, 'skip').ok).toBe(false);
+    expect(game.changeLastCall('1', 'wrong').ok).toBe(false);
+    expect(up.blocks).toHaveLength(1);
+
+    playTurn(game, 'easy', 'correct'); // the next player's call is the last one now
+    expect(game.changeLastCall(1, 'wrong')).toEqual({ ok: false, error: 'The game has moved on: that is no longer the last call.' });
+    expect(up.step).toBe(1);
+    expect(game.changeLastCall(2, 'wrong')).toEqual({ ok: true });
+    expect(third.step).toBe(0);
+  });
+
+  it('takes back a win that was called by mistake: the game goes on with the next player', () => {
+    const { game, leader, other } = nearTheTop();
+    playTurn(game, 'hard', 'correct');
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(leader.id);
+
+    expect(game.changeLastCall(11, 'wrong')).toEqual({ ok: true });
+    expect(leader.step).toBe(15);
+    expect(game.winnerId).toBeNull();
+    expect(game.phase).toBe('spin');
+    expect(game.turn).toMatchObject({ number: 12, playerId: other.id, readerId: leader.id });
+    // The game can still be won the usual way.
+    playTurn(game, 'easy', 'wrong');
+    playTurn(game, 'easy', 'correct');
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(leader.id);
+    expect(leader.step).toBe(16);
+  });
+
+  it('gives a win that was missed: the game ends at once, and if that is undone the turn it cut short starts again', () => {
+    const { game, leader, other } = nearTheTop();
+    playTurn(game, 'hard', 'wrong'); // the reader tapped Not quite by mistake
+    spinToCategory(game);
+    game.chooseDifficulty(other.id, 'easy'); // the next player has a question on the table
+    expect(game.phase).toBe('answer');
+    const cutShort = game.turn!;
+
+    expect(game.changeLastCall(11, 'correct')).toEqual({ ok: true });
+    expect(leader.step).toBe(18);
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(leader.id);
+    // Nobody can rule on the question that was on the table, and its clock is stopped.
+    expect(game.rule(cutShort.readerId, 'correct').ok).toBe(false);
+    vi.advanceTimersByTime(120_000);
+    expect(game.phase).toBe('finished');
+
+    expect(game.changeLastCall(11, 'wrong')).toEqual({ ok: true });
+    expect(leader.step).toBe(15);
+    expect(game.winnerId).toBeNull();
+    expect(game.phase).toBe('spin');
+    expect(game.turn).toMatchObject({ number: 13, playerId: other.id, readerId: leader.id, question: null });
+  });
+
+  it("leaves a player's own reveal to end the game, when their call is changed to Correct during it", () => {
+    const { game, leader, other } = nearTheTop();
+    answer(game, 'hard', 'wrong');
+    vi.advanceTimersByTime(3_000);
+    expect(game.changeLastCall(11, 'correct')).toEqual({ ok: true });
+    expect(leader.step).toBe(18);
+    expect(game.phase).toBe('reveal');
+    expect(game.turn).toMatchObject({ result: 'correct', block: leader.blocks[5], fromStep: 15, toStep: 18 });
+    vi.advanceTimersByTime(6_000);
+    expect(game.phase).toBe('reveal');
+    vi.advanceTimersByTime(1_000);
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(leader.id);
+
+    // Changed back after all: their turn was over, so the next player is up.
+    expect(game.changeLastCall(11, 'wrong')).toEqual({ ok: true });
+    expect(game.phase).toBe('spin');
+    expect(game.turn).toMatchObject({ number: 12, playerId: other.id });
+  });
+
+  it('gives the block back when a challenge was called Correct by mistake', () => {
+    const { game, up, reader, third } = threePlayers();
+    const [sports, history, art] = giveTower(game, reader.id, [
+      ['Sports', 'hard'],
+      ['History', 'easy'],
+      ['Art & Music', 'medium'],
+    ]);
+    const [science] = giveTower(game, up.id, [['Science', 'easy']]);
+    game.challenge(up.id, reader.id, history.id);
+    game.rule(third.id, 'correct');
+    expect(up.blocks).toEqual([science, { ...history, wonFrom: reader.id }]);
+    expect(reader.blocks).toEqual([sports, art]);
+    expect(game.lastCall).toMatchObject({ turn: 1, result: 'correct', size: 1, challenge: { targetId: reader.id, index: 1 } });
+
+    expect(game.changeLastCall(1, 'wrong')).toEqual({ ok: true });
+    expect(up.blocks).toEqual([science]);
+    expect(up.step).toBe(1);
+    expect(reader.blocks).toEqual([sports, history, art]); // back where it sat, and no longer marked as won
+    expect(reader.step).toBe(6);
+    expect(up.challengesLeft).toBe(0); // the challenge is used up either way
+    expect(game.turn).toMatchObject({ result: 'wrong', block: null, fromStep: 1, toStep: 1 });
+    expect(game.turn!.challenge).toMatchObject({ targetFromStep: 6, targetToStep: 6 });
+    expect(lastEntry(game).result).toBe('wrong');
+  });
+
+  it('moves the block when a challenge was called Not quite by mistake', () => {
+    const { game, up, reader, third } = threePlayers();
+    const [sports, history] = giveTower(game, reader.id, [
+      ['Sports', 'hard'],
+      ['History', 'easy'],
+    ]);
+    const [science] = giveTower(game, up.id, [['Science', 'easy']]);
+    game.challenge(up.id, reader.id, sports.id);
+    game.rule(third.id, 'wrong');
+    vi.advanceTimersByTime(7_000);
+    expect(game.turn!.number).toBe(2);
+
+    expect(game.changeLastCall(1, 'correct')).toEqual({ ok: true });
+    expect(up.blocks).toEqual([science, { ...sports, wonFrom: reader.id }]);
+    expect(up.step).toBe(4);
+    expect(reader.blocks).toEqual([history]);
+    expect(reader.step).toBe(1);
+    expect(lastEntry(game).result).toBe('correct');
+    // And back: the block returns to the bottom of its owner's tower.
+    expect(game.changeLastCall(1, 'wrong')).toEqual({ ok: true });
+    expect(reader.blocks).toEqual([sports, history]);
+    expect(up.blocks).toEqual([science]);
+  });
+
+  it('leaves a block alone while it is at stake in a challenge', () => {
+    const { game, up, third } = threePlayers();
+    answer(game, 'hard', 'correct');
+    vi.advanceTimersByTime(7_000);
+    const [prize] = up.blocks;
+    // The next player challenges for the block that was just won.
+    expect(game.challenge(third.id, up.id, prize.id)).toEqual({ ok: true });
+    expect(game.phase).toBe('answer');
+
+    const refused = game.changeLastCall(1, 'wrong');
+    expect(refused.ok).toBe(false);
+    expect(refused).toMatchObject({ error: expect.stringContaining('at stake') });
+    expect(game.removeBlock(up.id, prize.id)).toEqual(refused);
+    expect(up.blocks).toEqual([prize]);
+
+    // Once the reader has ruled, it can be taken off in the tower editor.
+    game.rule(game.turn!.readerId, 'wrong');
+    expect(game.lastCall).toMatchObject({ turn: 2, result: 'wrong', block: prize });
+    expect(game.removeBlock(up.id, prize.id)).toEqual({ ok: true });
+    expect(up.blocks).toEqual([]);
+    // The last call was the challenge for that block: with the block gone, there is nothing left to change.
+    expect(game.lastCall).toBeNull();
+    expect(game.changeLastCall(2, 'correct').ok).toBe(false);
+    expect(third.blocks).toEqual([]);
+  });
+
+  it('takes a block off a tower, and adds one, at any point in a turn', () => {
+    const { game, up, third } = threePlayers();
+    const [history, science, sports] = giveTower(game, third.id, [
+      ['History', 'easy'],
+      ['Science', 'hard'],
+      ['Sports', 'medium'],
+    ]);
+    spinWheel(game);
+    const phase = game.phase;
+
+    expect(game.removeBlock(third.id, science.id)).toEqual({ ok: true });
+    expect(third.blocks).toEqual([history, sports]);
+    expect(third.step).toBe(3);
+
+    expect(game.addBlock(third.id, 'Automotive', 'medium')).toEqual({ ok: true });
+    expect(third.blocks).toHaveLength(3);
+    expect(third.blocks[2]).toMatchObject({ category: 'Automotive', difficulty: 'medium', size: 2, wonFrom: null });
+    expect(third.blocks[2].id).toEqual(expect.any(String));
+    expect(third.step).toBe(5);
+
+    expect(game.phase).toBe(phase);
+    expect(game.turn).toMatchObject({ number: 1, playerId: up.id });
+    expect(game.lastCall).toBeNull();
+  });
+
+  it('refuses in the lobby, and for a player, a block, a category or a difficulty that does not exist', () => {
+    const lobby = newGameWith(['Kevin', 'Ann'], new QuestionHistory());
+    const seated = lobby.seats[0];
+    expect(lobby.addBlock(seated.id, 'History', 'easy')).toEqual({ ok: false, error: 'There are no towers to change until a game starts.' });
+    expect(lobby.removeBlock(seated.id, 'any').ok).toBe(false);
+    expect(seated.blocks).toEqual([]);
+
+    const { game, third } = threePlayers();
+    const tower = giveTower(game, third.id, [['History', 'easy']]);
+    expect(game.removeBlock('nobody', tower[0].id).ok).toBe(false);
+    expect(game.removeBlock(third.id, 'no-such-block').ok).toBe(false);
+    expect(game.removeBlock(null, null).ok).toBe(false);
+    expect(game.addBlock('nobody', 'History', 'easy').ok).toBe(false);
+    expect(game.addBlock(third.id, 'Cooking', 'easy').ok).toBe(false);
+    expect(game.addBlock(third.id, "Player's Choice", 'easy').ok).toBe(false);
+    expect(game.addBlock(third.id, 'History', 'extreme').ok).toBe(false);
+    expect(game.addBlock(third.id, undefined, undefined).ok).toBe(false);
+    expect(third.blocks).toEqual(tower);
+    expect(third.step).toBe(1);
+  });
+
+  it('treats taking off the block of the last call as changing that call', () => {
+    const { game, up } = threePlayers();
+    answer(game, 'medium', 'correct');
+    const [block] = up.blocks;
+    expect(game.removeBlock(up.id, block.id)).toEqual({ ok: true });
+    expect(up.blocks).toEqual([]);
+    expect(game.lastCall).toMatchObject({ turn: 1, result: 'wrong', changed: true });
+    expect(game.turn).toMatchObject({ result: 'wrong', block: null, toStep: 0 });
+    expect(lastEntry(game).result).toBe('wrong');
+  });
+
+  it('treats adding the block that the last call left out as changing that call', () => {
+    const { game, up } = threePlayers();
+    const category = spinToCategory(game);
+    game.chooseDifficulty(up.id, 'hard');
+    game.rule(game.turn!.readerId, 'wrong');
+    vi.advanceTimersByTime(7_000);
+
+    // Another block for the same player leaves the call as it was.
+    expect(game.addBlock(up.id, category, 'easy')).toEqual({ ok: true });
+    expect(game.lastCall).toMatchObject({ result: 'wrong', changed: false });
+    expect(up.step).toBe(1);
+
+    expect(game.addBlock(up.id, category, 'hard')).toEqual({ ok: true });
+    expect(up.blocks.map((block) => block.size)).toEqual([1, 3]);
+    expect(game.lastCall).toMatchObject({ turn: 1, result: 'correct', changed: true, block: up.blocks[1] });
+    expect(game.history.entries[0].result).toBe('correct');
+    // So changing the call back takes that very block off again.
+    expect(game.changeLastCall(1, 'wrong')).toEqual({ ok: true });
+    expect(up.blocks.map((block) => block.size)).toEqual([1]);
+  });
+
+  it('follows the towers in the steps a reveal shows', () => {
+    const { game, up } = threePlayers();
+    const [old] = giveTower(game, up.id, [['History', 'medium']]);
+    answer(game, 'hard', 'correct');
+    expect(game.turn).toMatchObject({ fromStep: 2, toStep: 5 });
+    game.removeBlock(up.id, old.id);
+    expect(game.turn).toMatchObject({ result: 'correct', fromStep: 2, toStep: 3 });
+    expect(game.lastCall).toMatchObject({ result: 'correct', changed: false });
+  });
+
+  it('ends the game at once when an added block takes a tower to the top, and lets it go on when the block comes off', () => {
+    const { game, up, third } = threePlayers();
+    giveTower(game, third.id, [
+      ['History', 'hard'],
+      ['Science', 'hard'],
+      ['Sports', 'hard'],
+      ['Geography', 'hard'],
+      ['Literature', 'hard'],
+    ]);
+    spinToCategory(game); // the first player is in the middle of a turn
+    expect(game.addBlock(third.id, 'Technology', 'easy')).toEqual({ ok: true });
+    expect(third.step).toBe(16);
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(third.id);
+    vi.advanceTimersByTime(120_000);
+    expect(game.phase).toBe('finished');
+
+    // A taller tower still wins: taking off a block that leaves it at the top changes nothing.
+    game.addBlock(third.id, 'Technology', 'medium');
+    expect(game.removeBlock(third.id, third.blocks[5].id)).toEqual({ ok: true });
+    expect(third.step).toBe(17);
+    expect(game.phase).toBe('finished');
+
+    expect(game.removeBlock(third.id, third.blocks[5].id)).toEqual({ ok: true });
+    expect(third.step).toBe(15);
+    expect(game.winnerId).toBeNull();
+    expect(game.phase).toBe('spin');
+    expect(game.turn).toMatchObject({ number: 2, playerId: up.id, category: null });
+  });
+
+  it('gives a challenge back when the turn it was made in starts again', () => {
+    const { game, up, reader, third } = threePlayers();
+    const [prize] = giveTower(game, reader.id, [['Sports', 'medium']]);
+    giveTower(game, third.id, [
+      ['History', 'hard'],
+      ['Science', 'hard'],
+      ['Sports', 'hard'],
+      ['Geography', 'hard'],
+      ['Literature', 'hard'],
+    ]);
+    game.challenge(up.id, reader.id, prize.id);
+    expect(up.challengesLeft).toBe(0);
+    game.addBlock(third.id, 'Technology', 'hard');
+    expect(game.phase).toBe('finished');
+
+    game.removeBlock(third.id, third.blocks[5].id);
+    expect(game.phase).toBe('spin');
+    expect(game.turn).toMatchObject({ number: 2, playerId: up.id, challenge: null });
+    expect(up.challengesLeft).toBe(1);
+    expect(reader.blocks).toEqual([prize]);
+  });
+
+  it("moves the win to another tower at the top when the winner's tower is taken down", () => {
+    const { game, leader, other } = nearTheTop();
+    giveTower(game, other.id, [
+      ['History', 'hard'],
+      ['Science', 'hard'],
+      ['Sports', 'hard'],
+      ['Geography', 'hard'],
+      ['Literature', 'hard'],
+    ]);
+    playTurn(game, 'hard', 'correct');
+    expect(game.winnerId).toBe(leader.id);
+
+    // The other tower reaches the top too: the first winner stays the winner.
+    game.addBlock(other.id, 'Technology', 'easy');
+    expect(other.step).toBe(16);
+    expect(game.winnerId).toBe(leader.id);
+    // Until the first winner's tower comes down.
+    expect(game.removeBlock(leader.id, leader.blocks[0].id)).toEqual({ ok: true });
+    expect(leader.step).toBe(15);
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(other.id);
+  });
+
+  it('refuses a change that would restart a finished game with one player left', () => {
+    const { game, leader, other } = nearTheTop();
+    playTurn(game, 'hard', 'correct');
+    expect(game.phase).toBe('finished');
+    game.leave(other.id);
+
+    const refused = game.changeLastCall(11, 'wrong');
+    expect(refused.ok).toBe(false);
+    expect(game.removeBlock(leader.id, leader.blocks[5].id)).toEqual(refused);
+    expect(leader.step).toBe(18);
+    expect(leader.blocks).toHaveLength(6);
+    expect(game.lastCall).toMatchObject({ result: 'correct', changed: false });
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(leader.id);
+    // A change that keeps the tower at the top is fine.
+    expect(game.addBlock(leader.id, 'History', 'easy')).toEqual({ ok: true });
+    expect(game.removeBlock(leader.id, leader.blocks[6].id)).toEqual({ ok: true });
+  });
+
+  it('uses the game length that was picked', () => {
+    const game = newGameWith(['Kevin', 'Ann'], new QuestionHistory());
+    game.setGameLength(10);
+    game.start();
+    const [first, second] = game.seats;
+    for (let i = 0; i < 3; i++) game.addBlock(second.id, 'History', 'hard');
+    expect(second.step).toBe(9);
+    expect(game.phase).toBe('spin');
+    game.addBlock(second.id, 'History', 'easy');
+    expect(game.phase).toBe('finished');
+    expect(game.winnerId).toBe(second.id);
+    expect(first.step).toBe(0);
   });
 });
 

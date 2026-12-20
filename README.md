@@ -4,7 +4,7 @@ This is a multiplayer trivia game meant for in-room competitions.
 
 The TV shows the game, and every player uses their own phone. The full plan is in [Trivia Scale Design Doc.md](Trivia%20Scale%20Design%20Doc.md).
 
-**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. A phone that drops can [come back](#joining-dropping-out-and-coming-back), and the person at the TV can [take a player out](#removing-a-player-at-the-tv) so the game goes on. The TV plays [sound effects](#sound) and can fill the whole screen. From one game to the next, [nobody is asked a question they have heard](#no-repeats) while there are new ones.
+**Status: Phase 1 (Core turn) is built, plus the category wheel, towers of blocks and challenges.** Players join by scanning a QR code and typing their name. The player who is up flicks the wheel on their phone to get a category, picks an Easy, Medium or Hard block, and answers out loud. The player who went just before reads the question from their phone and rules on the answer. Every right answer adds a block to the player's tower on the TV, and the first tower to reach the top wins. A phone that drops can [come back](#joining-dropping-out-and-coming-back). The person at the TV can [take a player out](#removing-a-player-at-the-tv) so the game goes on, [put a wrong call right](#putting-a-mistake-right-at-the-tv) in the middle of a game, and [pick a shorter or a longer game](#game-length) before it starts. The TV plays [sound effects](#sound) and can fill the whole screen. From one game to the next, [nobody is asked a question they have heard](#no-repeats) while there are new ones.
 
 `data/questions.json` holds 600 questions: 20 for each category and difficulty. They are marked `unreviewed` until a person has checked them. See [Reviewing the questions](#reviewing-the-questions).
 
@@ -19,7 +19,17 @@ The TV shows the game, and every player uses their own phone. The full plan is i
 5. **Tower.** A right answer drops the block onto the player's tower, in the color of its category. A wrong answer adds nothing.
 6. The turn passes to the next player, and the player who just went reads.
 
-The first tower to reach the gold line, 16 steps up, wins. The last block may stick out past the line.
+The first tower to reach the gold line wins. The line is 16 steps up, unless a [shorter or longer game](#game-length) was picked at the TV. The last block may stick out past the line.
+
+### Game length
+
+A game is won at 16 steps. That is the height of a tower, not a number of questions: an Easy block is 1 step, a Medium block 2 and a Hard block 3. So the winner of a 16-step game needs at least six right answers, and usually more.
+
+For a shorter or a longer game, the TV's lobby has a row called **Steps to win**, above **Start game**: **10**, **12**, **14**, **16**, **18** or **20**. Click one.
+
+- **Only the TV can set it, and only before a game starts.** The row is gone once the game is under way, and the server refuses a change until that game is over.
+- **Every screen shows it.** On the TV, the gold line stands at the picked height on the towers' scale, and the lobby's **Reach the top** card names it. A phone names it in the question it asks before it starts the game, and says "First to 12 wins" above its towers during the game.
+- **The choice stays** for the games that follow, until someone clicks another number. Restarting the game server, or publishing a new version, brings back 16.
 
 ### Challenges
 
@@ -58,12 +68,49 @@ A browser tab counts as a phone. A practice tab left open on a computer stays in
 
 A game stands still while it waits for one person: the player who is up has to spin and pick, and the reader has to rule on the answer. When that person has left the room, or nobody knows whose phone it is, the person at the TV's computer can take them out.
 
-- **Players**, in the bar at the top of the stage, lists everyone: who is up, who reads, whose phone is not connected and who is sitting out. The **P** key opens and closes it. Each player has a **Remove** button. Click it, and the panel says what removing will do. A second click does it.
+- **Players**, in the bar at the top of the stage, lists everyone: who is up, who reads, whose phone is not connected and who is sitting out. During a game the link reads **Players & towers**. The **P** key opens and closes it. Each player has a **Remove** button. Click it, and the panel says what removing will do. A second click does it.
 - **The TV speaks up by itself.** When the game has waited 5 seconds for someone whose phone is not connected, a note at the bottom of the stage names them and offers to remove them. When their phone is connected, the note comes after 45 seconds, and a reader is left alone while the answer clock runs.
 - **Before a game,** removing a player gives up their seat. Their phone goes back to the name screen and can join again.
 - **During a game,** removing works like [Leave the game](#the-phone-menu). The player's turns are skipped and they don't read, but their tower stays. If they were up, the next player is up. If they were reading, someone else reads and the answer clock starts again.
 - **A removed player can come back:** with **Rejoin the game** on their phone, or by tapping their name on a phone that has just opened the page.
 - **Only the TV page can remove a player.** Phones can't.
+
+## Putting a mistake right at the TV
+
+A reader can tap **Correct** when they meant **Not quite**, or the other way round. The person at the TV's computer can put that right in the middle of a game, and can fix any tower by hand.
+
+Click **Players & towers** in the bar at the top of the stage, or press **P**. **Only the TV page can do any of this.** Phones can't.
+
+### Change the last call
+
+The top of the panel shows the reader's latest call: who answered, what kind of question it was, and what the reader called it. One button changes it: **Change it to Not quite** or **Change it to Correct**. Next to the button, the panel says what the change will do.
+
+- **Correct becomes Not quite:** the block comes off the player's tower. **Not quite becomes Correct:** the block goes on.
+- **In a challenge,** the block goes back to the tower it was taken from, to the place it had there. Or, the other way round, it moves to the challenger. The challenge stays used up either way.
+- **While the answer is still on screen,** every screen shows the changed call, and the reveal starts over so nobody misses it. Later, the game has moved on and stays moved on: only the towers change.
+- **It is always the latest call.** Once the reader has made the next one, the call before it can't be changed this way. [Edit the tower](#edit-a-tower) instead.
+- **The same button changes it back,** in case the click was the mistake.
+- The [list of questions asked](#no-repeats) gets the changed call too.
+
+### Edit a tower
+
+Each player in the panel has an **Edit tower** button. It shows that player's blocks, from the top down, and hides the other players until you click **All players**.
+
+- **To take a block off,** click it, then click **Take it off**. The blocks above it drop down.
+- **To add a block,** pick a category and a difficulty under **Add a block to the top**, then click **Add it**.
+- Nothing changes until the second click, and **Cancel** takes the pick back.
+- A block that a challenge question is being asked for can't be taken off until the reader has made the call.
+
+### When a fix moves a tower across the gold line
+
+The panel says so in red before the click that does it.
+
+- **A fix that lifts a tower to the top ends the game,** and that player wins at once. If it is the tower of the player whose answer is on screen, the game ends when the reveal does.
+- **A fix that takes the winner's tower below the top lets the game go on.** If another tower is at the top, that player becomes the winner instead.
+- **A turn that a fix cut short starts again.** Say a fix ends the game while someone is in the middle of their turn, and a second fix lets the game go on. That player is up again and spins again. If they had started a challenge, they get it back. The question that was on the table is dropped, and the TV does not reveal its answer.
+- **A game can't go on with fewer than two players.** If a fix would mean that, the panel says so and the button is off. Use **End game**.
+
+If the server refuses a change, for example because the reader made a new call in the same moment, the TV says why in a dark box at the top of the screen for a few seconds.
 
 ## No repeats
 
@@ -117,7 +164,7 @@ Then open http://localhost:3000/host on the computer that is connected to the TV
 npm test
 ```
 
-143 tests check the rules:
+189 tests check the rules:
 
 - Turn order, who reads, the block for each difficulty, Skip, the answer clock and the end of the game.
 - The wheel: a harder flick spins longer, and a player never gets the same category twice in a row.
@@ -129,6 +176,11 @@ npm test
 - A phone never joins by itself: only a page that is still open gets its seat back, and a page that has just loaded has nothing to send.
 - Removing a player at the TV: only the TV can do it, the next player is up or someone else reads, the tower stays, the player can come back, and too few players ends the game.
 - When a game ends, a seat whose phone has been gone for 2 minutes is given up at once.
+- The game length: only the TV can set it, only before a game starts and only to 10, 12, 14, 16, 18 or 20, and the choice stays for the next game.
+- Changing the last call at the TV: on a normal turn and in a challenge, while the answer is on screen and after the game has moved on, there and back again.
+- Editing a tower at the TV: taking a block off, adding one, and leaving a block alone while a challenge question is being asked for it.
+- A fix that lifts a tower to the top ends the game, one that takes the winner below it lets the game go on or hands the win to another tower, and a turn that was cut short starts again.
+- What the TV's panel says a fix will do is what the game then does.
 - When the TV says who the game is waiting for, and when it keeps quiet.
 - No question is asked twice in a game, and the 600 questions are in the right format. Every question from the second 300 has a source link.
 - No repeats from game to game: a question nobody playing has heard comes first, then the one heard longest ago. It goes by who is playing, and a player who has left the game hears nothing.
@@ -138,7 +190,7 @@ npm test
 - When the wheel clicks: the clicks only ever slow down, and each one falls as a wedge passes the pointer.
 - When the clock ticks, and how each screen keeps its countdown in step with the server.
 
-Some tests start the real server, connect a TV and phones, and play a whole game to the top, two games in a row without a repeated question, and a challenge from one tower to another. They also remove players from the TV, in the lobby and in the middle of a turn.
+Some tests start the real server, connect a TV and phones, and play a whole game to the top, two games in a row without a repeated question, and a challenge from one tower to another. They also remove players from the TV, in the lobby and in the middle of a turn, play a short game to the length picked at the TV, and change a call and edit towers from the TV. A phone that tries any of these is ignored.
 
 ### Try it on one computer
 
@@ -148,7 +200,8 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 
 - [ ] On the TV page, click **Turn sound on**, then the **Full screen** button (or press **F**). The game fills the screen. **Esc** or **F** goes back.
 - [ ] Three phones scan the QR code, type their names and join. Each one gets a lane on the TV, where their tower will grow, and a harp note.
-- [ ] **Start game** on the TV, or on a phone after "Yes, start", puts the lanes in a random turn order.
+- [ ] In the lobby, click **12** under **Steps to win** on the TV. The **Reach the top** card says "12 steps up". Click **16** to go back.
+- [ ] **Start game** on the TV, or on a phone after "Yes, start", puts the lanes in a random turn order. The phone's question names the steps to win. Once the game is on, the TV no longer offers **Steps to win**.
 - [ ] The player who is up sees the wheel on their phone. A slow drag says "Faster!". A real flick spins it, and the TV shows the same spin. **Just spin it for me** works too.
 - [ ] Nobody gets the same category two turns in a row.
 - [ ] **Player's Choice:** the player picks the category on their phone.
@@ -161,11 +214,15 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 - [ ] Reload the page on a phone, or scan the QR code again. The phone asks who you are and does not join by itself. During a game, your own name is at the top: tap it, and you are back in your seat. The small **Rejoin** code on the TV opens the same page.
 - [ ] Close a phone's tab while that player is up. After 5 seconds the TV says that their phone is not connected and offers to remove them. Remove them: the next player is up, and their tower stays.
 - [ ] Click **Players** on the TV, or press **P**. It lists everyone. Remove a player in the lobby: their phone goes back to the name screen.
+- [ ] During a game, have the reader tap **Correct** for a wrong answer. On the TV, click **Players & towers** (or press **P**), then **Change it to Not quite**. The block comes off the tower on the TV and on every phone. **Change it back to Correct** puts it on again.
+- [ ] In the same panel, click **Edit tower** for a player. Click a block, then **Take it off**. Pick a category and a difficulty, then **Add it**. The tower on the TV follows each time.
+- [ ] Give a tower enough blocks to reach the gold line. The panel warns in red first, then the game ends and that player wins. Take the block off again: the game goes on.
+- [ ] A phone has no **Players & towers** and no **Steps to win**.
 - [ ] **Challenge:** once another tower is taller than yours, the **Challenge** button under your wheel lights up. Tap it, pick a block and tap **Challenge!** The TV shows who challenges whom, and for which block.
 - [ ] A right answer in a challenge makes the block fly to your tower, and the other tower drops. A wrong answer leaves the block where it was. Either way, your challenge mark (the gold diamond) goes hollow, and on your next turn the **Challenge** button is gone.
 - [ ] On a phone, tap **⋯**, then **Leave the game**. The TV marks the player away and skips their turns. **Rejoin the game** brings them back with the same tower.
 - [ ] **⋯** → **End the game for everyone** sends everyone back to the lobby.
-- [ ] Play until a tower reaches the gold line at step 16. The TV shows the winner. **Play again** on a phone, or **New game** on the TV, goes back to the lobby with everyone still joined.
+- [ ] Play until a tower reaches the gold line (step 16, unless another height was picked). The TV shows the winner. **Play again** on a phone, or **New game** on the TV, goes back to the lobby with everyone still joined.
 
 ## Change things
 
@@ -174,7 +231,8 @@ Open `/host` in one browser window and `/play` in three other tabs or windows. E
 | Names a phone can tap instead of typing (optional) | `names` in `data/family.json` |
 | Who reviews the questions | `reviewer` in `data/family.json` |
 | The questions | `data/questions.json` (the Question format from the design doc, plus `reserved`) |
-| How tall a tower must be to win, block sizes, timers (spin, vote, answer), player limits | `shared/config.ts` |
+| How tall a tower must be to win | **Steps to win** in the TV's lobby. The height a restarted server begins with is `trackLength` in `shared/config.ts`, and the heights on offer are `GAME_LENGTHS` there |
+| Block sizes, timers (spin, vote, answer), player limits | `shared/config.ts` |
 | How many challenges each player gets (1 now) | `challengesPerGame` in `shared/config.ts` (0 turns challenges off) |
 | The wheel's wedges and their order | `WHEEL` in `shared/config.ts` |
 | How strongly the wheel favors categories with new questions | `MOST_OFTEN` in `server/game.ts` (1 is a fair wheel) |
@@ -215,10 +273,10 @@ The held-back set is small, so it runs out of [new questions](#no-repeats) first
 
 ## The TV screen
 
-- **The towers, on the left.** Each player has a lane, in turn order. Their blocks stack up from the floor toward the gold line at step 16, and a token with their initials stands on top with the tower's height. Each block is marble in the color of its category, carries the category's icon, and is 1, 2 or 3 steps tall. The scale beside the towers is in Roman numerals. Under each lane are the player's name, a tag (**Up**, **Reads**, **Defends**, **Offline** or **Away**) and the challenges they have left.
+- **The towers, on the left.** Each player has a lane, in turn order. Their blocks stack up from the floor toward the gold line (at step 16, or at the [height picked in the lobby](#game-length)), and a token with their initials stands on top with the tower's height. Each block is marble in the color of its category, carries the category's icon, and is 1, 2 or 3 steps tall. The scale beside the towers is in Roman numerals. Under each lane are the player's name, a tag (**Up**, **Reads**, **Defends**, **Offline** or **Away**) and the challenges they have left.
 - **While a question is live,** a dashed outline on the tower shows the block the player is going for. A right answer drops the block into it. In a challenge, the block at stake has a gold ring round it on the other tower, and flies across if the challenger is right.
-- **The stage, on the right.** It shows what is happening now: the QR code to join, the wheel, the Player's Choice and Family's Choice boards, the blocks to pick from, the answer clock, the challenge, the answer, and the winner, whose token is crowned with laurel.
-- **The bar at the top of the stage** shows the turn number (in Roman numerals), the **Sound** and **Full screen** buttons, **Players**, **End game** and the small **Rejoin** code. **Players** lists everyone in the game and can [remove a player](#removing-a-player-at-the-tv).
+- **The stage, on the right.** It shows what is happening now: the QR code to join and the **Steps to win**, the wheel, the Player's Choice and Family's Choice boards, the blocks to pick from, the answer clock, the challenge, the answer, and the winner, whose token is crowned with laurel.
+- **The bar at the top of the stage** shows the turn number (in Roman numerals), the **Sound** and **Full screen** buttons, **Players & towers** (**Players** in the lobby), **End game** and the small **Rejoin** code. The panel lists everyone in the game. It can [remove a player](#removing-a-player-at-the-tv) and, during a game, [change the last call or edit a tower](#putting-a-mistake-right-at-the-tv).
 - **A note at the bottom of the stage** says who the game is waiting for, when it has waited a while.
 
 ### Full screen
@@ -295,8 +353,8 @@ client/              React front end (built with Vite)
   src/seatToken.ts   the seat a phone's page holds, for as long as the page stays open
   src/host/          the TV screen: the towers (Towers.tsx) and the stage (HostApp.tsx),
                      its sound (sound.ts plays, soundCues.ts decides what and when), fullscreen.ts,
-                     and the player list with its Remove buttons (Players.tsx; waiting.ts works out
-                     who the game is waiting for)
+                     and the Players & towers panel (Players.tsx; fixes.ts works out what a fix
+                     will do, and waiting.ts who the game is waiting for)
   src/play/          the phone screen: name entry, the wheel, the challenge picker, the votes,
                      the reader's view, the towers and the menu
   src/styles/        theme.css (every screen), tv.css and phone.css
@@ -305,7 +363,7 @@ client/              React front end (built with Vite)
   src/sounds/        the sound effects
 server/
   game.ts            the rules: turn order, the wheel, votes, reader, blocks, challenges, ruling, leaving,
-                     removing a player, winner
+                     removing a player, fixes made at the TV, the game length, winner
   questions.ts       checks the question file and deals the questions: new ones first, then the one heard longest ago
   history.ts         the list of every question asked, and who was playing to hear it
   views.ts           what each screen may see (the question goes only to the reader)
@@ -329,11 +387,12 @@ tests/               automated tests
 These come in later phases of the design doc:
 
 - **Phase 2:** Back/Doubt bets, chips and cash-in, Double Down, the streak bonus.
-- **Phase 3:** the Summit Question, the full game-over screen, pausing the clock when a key player drops, the rest of the host control panel, saved snapshots. For now, the first tower to reach the top wins. The TV already says who the game is waiting for and can [remove a player](#removing-a-player-at-the-tv).
+- **Phase 3:** the Summit Question, the full game-over screen, pausing the clock when a key player drops, saved snapshots. For now, the first tower to reach the top wins. Most of the design doc's host control panel exists: the TV says who the game is waiting for, can [remove a player](#removing-a-player-at-the-tv) who has stepped away, and can [undo the last ruling](#change-the-last-call). It can't hand the reading to another player yet, except by removing the reader.
 - **Phase 4:** AI-generated, fact-checked questions, and a list of heard questions that survives a restart. The second 300 questions were [made and fact-checked this way](#where-the-questions-come-from). The review page, the held-back set and the [list of heard questions](#no-repeats) exist now, in a simple form.
 - **Phase 5:** music, team mode and the question-text-on-TV setting. The sound effects exist now.
 
-Two things differ from the design doc. Both changed after play-testing:
+Three things differ from the design doc. All changed after play-testing:
 
 - **Towers of blocks and challenges** are not in the design doc. In the design doc a player only ever risks their own progress; a challenge changes that, since it can take a block from another player.
+- **Editing towers at the TV.** The design doc's control panel only undoes the last ruling. Here the TV can also take any block off a tower or add one, for mistakes that are noticed late.
 - **Seat tokens.** In the design doc each phone keeps a seat token in the browser and gets its seat back by itself. That put a phone back in as an old practice player, and the game then waited for a player nobody could find. Now a page keeps its token only while it stays open, and a phone that opens the page [taps a name to get in](#joining-dropping-out-and-coming-back).

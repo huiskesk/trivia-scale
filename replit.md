@@ -37,6 +37,12 @@ A phone never joins a game by itself. The seat token (`client/src/seatToken.ts`)
 
 Only the TV page (`/host`) can remove a player (`removePlayer` in `server/app.ts`, `remove` in `server/game.ts`). In the lobby the seat is given up. During a game the player sits out, as if they had left, and can come back. The TV's player list and its "waiting for" note are in `client/src/host/Players.tsx`; `client/src/host/waiting.ts` works out who the game is waiting for.
 
+## Fixes at the TV and game length
+
+Only the TV page can put a mistake right during a game: change the reader's last call (`changeLastCall`), or take a block off a tower or add one (`removeBlock`, `addBlock`). The rules are under "Putting things right at the TV" in `server/game.ts`. A fix that lifts a tower to the top ends the game, and one that leaves a finished game with no tower at the top lets it go on. `client/src/host/fixes.ts` repeats those rules so the panel can say what a fix will do before the click: change the two together (`tests/fixes.test.ts` checks that they agree).
+
+Only the TV page can set the game length, and only in the lobby (`setGameLength`): 10, 12, 14, 16, 18 or 20 steps (`GAME_LENGTHS` in `shared/config.ts`). The choice is held in server memory, so a restart brings back `trackLength` from `shared/config.ts` (16).
+
 ## Look and fonts
 
 The look is an old book about Roman building: parchment, ink, gold leaf, marble blocks and a brass wheel. Keep new screens in that style (see "The look" in README.md).

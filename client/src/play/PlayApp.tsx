@@ -431,7 +431,9 @@ function YouAreIn({ view }: { view: PhoneView }) {
         <p>Waiting for more players. At least {view.rules.minPlayers} are needed.</p>
       ) : confirming ? (
         <div className="confirm-start">
-          <p>Start now with {count} players? Nobody else can join once it starts.</p>
+          <p>
+            Start now with {count} players? The first tower to {view.rules.trackLength} steps wins. Nobody else can join once it starts.
+          </p>
           <button
             className="btn btn-primary btn-big"
             onClick={() => {

@@ -8,7 +8,10 @@ import {
   DEFAULT_SETTINGS,
   FAMILYS_CHOICE,
   FEWEST_TO_PLAY,
+  GAME_LENGTHS,
   isCategory,
+  isDifficulty,
+  isGameLength,
   WHEEL,
   type Category,
   type Difficulty,
@@ -88,6 +91,30 @@ export interface Turn {
   toStep: number | null;
 }
 
+/** The reader's latest Correct or Not quite, kept so that the person at the TV can change it. */
+export interface Call {
+  /** The number of the turn it was made in. */
+  turn: number;
+  playerId: string;
+  category: Category;
+  difficulty: Difficulty;
+  /** What the call is now: after a change at the TV, the changed call. */
+  result: 'correct' | 'wrong';
+  /** How many steps the block in question is worth. */
+  size: number;
+  /**
+   * On a normal turn: the block a right answer added, or null after a wrong answer.
+   * In a challenge: the block at stake, wherever it is now.
+   */
+  block: Block | null;
+  /** In a challenge: whose block was at stake, where in their tower it sat, and who they had won it from. */
+  challenge: { targetId: string; index: number; wonFrom: string | null } | null;
+  /** The call's entry in the question history. */
+  asked: AskedQuestion | null;
+  /** True while the call is not what the reader tapped, because it was changed at the TV. */
+  changed: boolean;
+}
+
 export type Outcome = { ok: true } | { ok: false; error: string };
 
 export type JoinOutcome =
@@ -112,6 +139,8 @@ export interface GameOptions {
 const OK: Outcome = { ok: true };
 const fail = (error: string): Outcome => ({ ok: false, error });
 
+const AT_STAKE = "That block is at stake in a challenge right now. Wait for the reader's call, then try again.";
+
 export class Game {
   readonly settings: Settings;
   phase: Phase = 'lobby';
@@ -119,6 +148,8 @@ export class Game {
   seats: Seat[] = [];
   turn: Turn | null = null;
   winnerId: string | null = null;
+  /** The reader's latest Correct or Not quite in this game, which the person at the TV can change. */
+  lastCall: Call | null = null;
   /** Every question asked, in this game and the ones before it, and who was playing at the time. */
   readonly history: QuestionHistory;
 
@@ -135,6 +166,8 @@ export class Game {
   private gameStartedAt = 0;
   /** The history entry of the question on the table, so the reader's ruling can be added to it. */
   private asked: AskedQuestion | null = null;
+  /** True if a change at the TV ended the game in the middle of a turn. If the game goes on, that turn starts again. */
+  private endedMidTurn = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** Timers that give up a lobby seat whose phone has been gone too long, by seat id. */
   private readonly dropTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -300,6 +333,8 @@ export class Game {
     }
     this.deck.reset();
     this.winnerId = null;
+    this.lastCall = null;
+    this.endedMidTurn = false;
     this.turnIndex = 0;
     this.turnCount = 0;
     this.gameStartedAt = Date.now();
@@ -422,19 +457,41 @@ export class Game {
     if (!player) return fail('The player who is up is no longer in the game.');
     if (this.asked) this.asked.result = ruling;
     const from = player.step;
-    if (turn.challenge) {
-      this.settleChallenge(player, turn.challenge, ruling);
-    } else if (ruling === 'correct') {
-      // A right answer adds a block; a harder question makes a bigger one. The tower may grow past the top.
-      const block: Block = {
-        id: randomUUID(),
+    const challenge = turn.challenge;
+    if (challenge) {
+      const index = this.settleChallenge(player, challenge, ruling);
+      const { block } = challenge;
+      this.lastCall = {
+        turn: turn.number,
+        playerId: player.id,
+        category: block.category,
+        difficulty: block.difficulty,
+        result: ruling,
+        size: block.size,
+        block,
+        challenge: { targetId: challenge.targetId, index, wonFrom: block.wonFrom },
+        asked: this.asked,
+        changed: false,
+      };
+    } else {
+      if (ruling === 'correct') {
+        // A right answer adds a block; a harder question makes a bigger one. The tower may grow past the top.
+        const block = this.newBlock(turn.category, turn.difficulty);
+        player.blocks.push(block);
+        turn.block = block;
+      }
+      this.lastCall = {
+        turn: turn.number,
+        playerId: player.id,
         category: turn.category,
         difficulty: turn.difficulty,
+        result: ruling,
         size: this.settings.stepsFor[turn.difficulty],
-        wonFrom: null,
+        block: turn.block,
+        challenge: null,
+        asked: this.asked,
+        changed: false,
       };
-      player.blocks.push(block);
-      turn.block = block;
     }
     this.restack(player);
     player.lastCategory = turn.category;
@@ -443,7 +500,6 @@ export class Game {
     turn.toStep = player.step;
     turn.deadline = null;
     this.phase = 'reveal';
-    const challenge = turn.challenge;
     if (challenge) {
       const target = this.nameOf(challenge.targetId);
       this.log(
@@ -458,11 +514,147 @@ export class Game {
           : `${player.name} was not quite right: tower stays at ${from}`,
       );
     }
-    this.schedule(() => {
-      this.afterReveal();
-      this.onChange();
-    }, this.settings.revealSeconds * 1000);
+    this.startRevealClock();
     return OK;
+  }
+
+  // ----- Putting things right at the TV -----
+
+  /**
+   * Before a game starts, the person at the TV can pick how tall a tower must grow to win: a lower
+   * top makes a shorter game. The choice stays for the games that follow, until it is changed.
+   */
+  setGameLength(steps: unknown): Outcome {
+    if (this.phase !== 'lobby') return fail('The length of a game can only be changed before it starts.');
+    if (!isGameLength(steps)) return fail(`A game can be ${GAME_LENGTHS.join(', ')} steps long.`);
+    if (steps !== this.settings.trackLength) {
+      this.settings.trackLength = steps;
+      this.log(`The game length was set to ${steps} steps`);
+    }
+    return OK;
+  }
+
+  /**
+   * The reader tapped the wrong button, and the person at the TV puts it right: Correct becomes
+   * Not quite, or the other way round. The block the call was about goes with it: off the player's
+   * tower or onto it, and in a challenge back to its owner or over to the challenger.
+   * `turnNumber` and `to` say which call is meant, so a second click, or a click that crosses
+   * with the next call, changes nothing.
+   */
+  changeLastCall(turnNumber: unknown, to: unknown): Outcome {
+    const call = this.lastCall;
+    if (this.phase === 'lobby' || !call) return fail('There is no call to change yet.');
+    if (to !== 'correct' && to !== 'wrong') return fail('A call is either Correct or Not quite.');
+    if (call.turn !== turnNumber) return fail('The game has moved on: that is no longer the last call.');
+    if (call.result === to) return OK;
+    const player = this.seatById(call.playerId);
+    if (!player) return fail('That player is no longer in the game.');
+    const from = player.step;
+    const stake = call.challenge;
+    const target = stake ? this.seatById(stake.targetId) : null;
+
+    /** The block the player holds once the call is changed: what the reveal shows. */
+    let won: Block | null = null;
+    let towers: Array<[Seat, Block[]]>;
+    if (!stake) {
+      if (to === 'correct') {
+        won = this.newBlock(call.category, call.difficulty);
+        towers = [[player, [...player.blocks, won]]];
+      } else {
+        const added = player.blocks.find((block) => block.id === call.block?.id);
+        if (!added) return fail(`That block is no longer in ${player.name}'s tower.`);
+        if (this.isAtStake(added.id)) return fail(AT_STAKE);
+        towers = [[player, player.blocks.filter((block) => block !== added)]];
+      }
+    } else {
+      if (!target) return fail('That player is no longer in the game.');
+      // The block is with its owner after a lost challenge, and with the challenger after a won one.
+      const holder = to === 'correct' ? target : player;
+      const held = holder.blocks.find((block) => block.id === call.block?.id);
+      if (!held) return fail(`That block is no longer in ${holder.name}'s tower.`);
+      if (this.isAtStake(held.id)) return fail(AT_STAKE);
+      const rest = holder.blocks.filter((block) => block !== held);
+      if (to === 'correct') {
+        won = { ...held, wonFrom: target.id };
+        towers = [
+          [target, rest],
+          [player, [...player.blocks, won]],
+        ];
+      } else {
+        // The block goes back where it sat in its owner's tower.
+        const back: Block = { ...held, wonFrom: stake.wonFrom };
+        const index = stake.index < 0 ? target.blocks.length : Math.min(stake.index, target.blocks.length);
+        towers = [
+          [player, rest],
+          [target, [...target.blocks.slice(0, index), back, ...target.blocks.slice(index)]],
+        ];
+      }
+    }
+
+    return this.rebuild(towers, () => {
+      call.result = to;
+      call.changed = !call.changed;
+      if (!stake) call.block = won;
+      if (call.asked) call.asked.result = to;
+      // Still on that turn's reveal: every screen shows the changed call, for a full reveal's time.
+      const turn = this.turn;
+      if (this.phase === 'reveal' && turn?.number === call.turn) {
+        turn.result = to;
+        turn.block = won;
+        this.startRevealClock();
+      }
+      const what = target ? `the challenge against ${target.name}` : `a ${call.difficulty} ${call.category} question`;
+      this.log(
+        `The last call was changed at the TV: ${player.name} ${to === 'correct' ? 'was right' : 'was not right'} on ${what}: tower ${from} → ${player.step}`,
+      );
+    });
+  }
+
+  /** The person at the TV takes a block off a tower, to put a mistake right. The blocks above it drop down. */
+  removeBlock(playerId: unknown, blockId: unknown): Outcome {
+    if (this.phase === 'lobby') return fail('There are no towers to change until a game starts.');
+    const seat = typeof playerId === 'string' ? this.seatById(playerId) : null;
+    if (!seat) return fail('That player is not in the game.');
+    const block = seat.blocks.find((candidate) => candidate.id === blockId);
+    if (!block) return fail(`That block is no longer in ${seat.name}'s tower.`);
+    if (this.isAtStake(block.id)) return fail(AT_STAKE);
+
+    // Taking off the block that the last call added is the same as changing that call.
+    const call = this.lastCall;
+    if (call && !call.challenge && call.result === 'correct' && call.block?.id === block.id) {
+      return this.changeLastCall(call.turn, 'wrong');
+    }
+    const from = seat.step;
+    return this.rebuild([[seat, seat.blocks.filter((other) => other !== block)]], () => {
+      // The last call was a challenge for this block: with the block gone, it can no longer be changed.
+      if (call?.block?.id === block.id) this.lastCall = null;
+      this.log(`A ${block.difficulty} ${block.category} block was taken off ${seat.name}'s tower at the TV: ${from} → ${seat.step}`);
+    });
+  }
+
+  /** The person at the TV adds a block to the top of a tower, to put a mistake right. */
+  addBlock(playerId: unknown, category: unknown, difficulty: unknown): Outcome {
+    if (this.phase === 'lobby') return fail('There are no towers to change until a game starts.');
+    const seat = typeof playerId === 'string' ? this.seatById(playerId) : null;
+    if (!seat) return fail('That player is not in the game.');
+    if (!isCategory(category) || !isDifficulty(difficulty)) return fail('Pick a category and a difficulty for the block.');
+
+    // Adding the block that the last call left out is the same as changing that call.
+    const call = this.lastCall;
+    if (
+      call &&
+      !call.challenge &&
+      call.result === 'wrong' &&
+      call.playerId === seat.id &&
+      call.category === category &&
+      call.difficulty === difficulty
+    ) {
+      return this.changeLastCall(call.turn, 'correct');
+    }
+    const from = seat.step;
+    return this.rebuild([[seat, [...seat.blocks, this.newBlock(category, difficulty)]]], () => {
+      this.log(`A ${difficulty} ${category} block was added to ${seat.name}'s tower at the TV: ${from} → ${seat.step}`);
+    });
   }
 
   /**
@@ -475,6 +667,8 @@ export class Game {
     this.phase = 'lobby';
     this.turn = null;
     this.winnerId = null;
+    this.lastCall = null;
+    this.endedMidTurn = false;
     this.seats = this.seats.filter((seat) => {
       if (seat.away) return false;
       if (seat.connected || this.dropDelay(seat) > 0) return true;
@@ -656,13 +850,28 @@ export class Game {
     if (this.phase !== 'reveal' || !turn) return;
     const player = this.seatById(turn.playerId);
     if (player && player.step >= this.settings.trackLength) {
-      this.phase = 'finished';
-      this.winnerId = player.id;
-      this.log(`${player.name} reached the top!`);
+      this.finish(player);
     } else {
       // Right or wrong, the turn passes to the next player.
       this.nextTurn();
     }
+  }
+
+  /** The reveal stays on every screen for a few seconds, then the game moves on. */
+  private startRevealClock(): void {
+    this.schedule(() => {
+      this.afterReveal();
+      this.onChange();
+    }, this.settings.revealSeconds * 1000);
+  }
+
+  private finish(winner: Seat): void {
+    // Only a change at the TV can end a game in the middle of a turn.
+    this.endedMidTurn = this.phase !== 'reveal';
+    this.clearTimer();
+    this.phase = 'finished';
+    this.winnerId = winner.id;
+    this.log(`${winner.name} reached the top!`);
   }
 
   private nextTurn(): void {
@@ -696,10 +905,13 @@ export class Game {
     if (this.phase === 'vote') this.closeVoteIfAllIn();
   }
 
-  /** A right answer in a challenge moves the block to the top of the challenger's tower. The blocks above it drop down. */
-  private settleChallenge(player: Seat, challenge: ChallengeInfo, ruling: 'correct' | 'wrong'): void {
+  /**
+   * A right answer in a challenge moves the block to the top of the challenger's tower. The blocks above it drop down.
+   * Returns where in its owner's tower the block sat (-1 if it was no longer there).
+   */
+  private settleChallenge(player: Seat, challenge: ChallengeInfo, ruling: 'correct' | 'wrong'): number {
     const target = this.seatById(challenge.targetId);
-    if (!target) return;
+    if (!target) return -1;
     challenge.targetFromStep = target.step;
     const index = target.blocks.findIndex((block) => block.id === challenge.block.id);
     if (ruling === 'correct' && index !== -1) {
@@ -710,11 +922,91 @@ export class Game {
       this.restack(target);
     }
     challenge.targetToStep = target.step;
+    return index;
+  }
+
+  /** A block for a right answer. A harder question makes a bigger one. */
+  private newBlock(category: Category, difficulty: Difficulty): Block {
+    return { id: randomUUID(), category, difficulty, size: this.settings.stepsFor[difficulty], wonFrom: null };
+  }
+
+  /** True while a question is being asked for this block in a challenge. */
+  private isAtStake(blockId: string): boolean {
+    return (this.phase === 'answer' || this.phase === 'ruling') && this.turn?.challenge?.block.id === blockId;
+  }
+
+  /**
+   * Puts towers changed at the TV in place, then lets the game end or go on if a tower crossed the top.
+   * `record` runs in between, once the towers are in place.
+   */
+  private rebuild(towers: Array<[Seat, Block[]]>, record: () => void): Outcome {
+    if (this.phase === 'finished') {
+      const blocksAfter = (seat: Seat) => towers.find(([changed]) => changed === seat)?.[1] ?? seat.blocks;
+      const goesOn = !this.seats.some((seat) => heightOf(blocksAfter(seat)) >= this.settings.trackLength);
+      if (goesOn && this.seats.filter((seat) => !seat.away).length < FEWEST_TO_PLAY) {
+        return fail('With no tower at the top the game would go on, and too few players are left to play. End the game instead.');
+      }
+    }
+    for (const [seat, blocks] of towers) {
+      seat.blocks = blocks;
+      this.restack(seat);
+    }
+    // During a reveal, the heights it shows follow the towers.
+    const turn = this.turn;
+    if (this.phase === 'reveal' && turn) {
+      turn.toStep = this.seatById(turn.playerId)?.step ?? turn.toStep;
+      if (turn.challenge) turn.challenge.targetToStep = this.seatById(turn.challenge.targetId)?.step ?? turn.challenge.targetToStep;
+    }
+    record();
+    this.settle(towers.map(([seat]) => seat));
+    return OK;
+  }
+
+  /**
+   * After a change to the towers at the TV. A tower the change left at the top wins the game at
+   * once. A finished game whose winner is no longer at the top goes to another tower that is, or
+   * goes on if there is none.
+   */
+  private settle(changed: Seat[]): void {
+    const top = this.settings.trackLength;
+    if (this.phase === 'finished') {
+      const winner = this.seatById(this.winnerId);
+      if (winner && winner.step >= top) return;
+      const next = tallest(this.seats.filter((seat) => seat.step >= top));
+      if (next) {
+        this.winnerId = next.id;
+        this.log(`${next.name} has the winning tower now`);
+      } else {
+        this.resume();
+      }
+      return;
+    }
+    // The player whose answer is being revealed wins when the reveal ends, as on any other turn.
+    const revealing = this.phase === 'reveal' ? this.turn?.playerId : null;
+    const winner = tallest(changed.filter((seat) => seat.step >= top && seat.id !== revealing));
+    if (winner) this.finish(winner);
+  }
+
+  /** A finished game goes on, because a change at the TV left no tower at the top. */
+  private resume(): void {
+    this.winnerId = null;
+    this.log('No tower is at the top any more: the game goes on');
+    const turn = this.turn;
+    const player = turn ? this.seatById(turn.playerId) : null;
+    if (this.endedMidTurn && turn && player && !player.away) {
+      // The game stopped in the middle of this player's turn, so the turn starts again from the top.
+      // A challenge that was never ruled on is theirs to use again.
+      if (turn.challenge) player.challengesLeft += 1;
+      this.beginTurn();
+    } else {
+      this.nextTurn();
+    }
+    this.endedMidTurn = false;
   }
 
   /** A tower's height is its blocks added up. */
   private restack(seat: Seat): void {
-    seat.step = seat.blocks.reduce((total, block) => total + block.size, 0);
+    seat.step = heightOf(seat.blocks);
   }
 
   /** A fresh start for a new game: no blocks, every challenge back. */
@@ -826,6 +1118,15 @@ function uniqueNames(names: string[]): string[] {
     result.push(name);
   }
   return result;
+}
+
+function heightOf(blocks: Block[]): number {
+  return blocks.reduce((total, block) => total + block.size, 0);
+}
+
+/** The seat with the tallest tower; the earlier one in turn order if two are level. */
+function tallest(seats: Seat[]): Seat | null {
+  return seats.reduce<Seat | null>((best, seat) => (best === null || seat.step > best.step ? seat : best), null);
 }
 
 function clamp(value: number, low: number, high: number): number {

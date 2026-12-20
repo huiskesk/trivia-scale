@@ -1,9 +1,9 @@
 // The TV screen (/host).
 // Left: the towers, one for each player. Right: the stage, which shows what is happening now:
 // joining, the wheel, the category and difficulty, the question clock, a challenge, the answer
-// and the winner. The TV only shows what the server sends. Its only buttons are Start game,
-// End game and New game, the Players panel (see Players.tsx), and two small tools: Sound and
-// Full screen.
+// and the winner. The TV only shows what the server sends. Its only buttons are Start game and
+// the game length in the lobby, End game and New game, the Players & towers panel for putting
+// mistakes right (see Players.tsx), and two small tools: Sound and Full screen.
 // Only the TV makes sound (see sound.ts and soundCues.ts).
 
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
@@ -14,6 +14,7 @@ import {
   DIFFICULTIES,
   difficultyLabel,
   FAMILYS_CHOICE,
+  GAME_LENGTHS,
   isCategory,
   PLAYERS_CHOICE,
   stepsLabel,
@@ -84,6 +85,7 @@ export function HostApp() {
   const [playersPanel, setPlayersPanel] = useState<{ askAbout: string | null } | null>(null);
   const togglePlayersPanel = useCallback(() => setPlayersPanel((open) => (open ? null : { askAbout: null })), []);
   const closePlayersPanel = useCallback(() => setPlayersPanel(null), []);
+  const notice = useNotice();
   useSoundCues(view, clockOffset);
   useToolKeys(togglePlayersPanel);
 
@@ -116,10 +118,14 @@ export function HostApp() {
             <FullscreenButton />
             <button
               className="link-button bar-link"
-              title="See who is in the game, or remove someone (or press P)."
+              title={
+                view.phase === 'lobby'
+                  ? 'See who has joined, or remove someone (or press P).'
+                  : 'Put a wrong call right, fix a tower, or remove a player (or press P).'
+              }
               onClick={() => setPlayersPanel({ askAbout: null })}
             >
-              Players
+              {view.phase === 'lobby' ? 'Players' : 'Players & towers'}
             </button>
             {playing && (
               <button
@@ -150,9 +156,32 @@ export function HostApp() {
         <PlayersPanel key={playersPanel.askAbout ?? 'everyone'} view={view} askAbout={playersPanel.askAbout} onClose={closePlayersPanel} />
       )}
 
+      {notice && (
+        <div className="tv-notice" role="alert">
+          {notice}
+        </div>
+      )}
       {!connected && <div className="offline-banner">Lost the connection to the game server. Reconnecting…</div>}
     </div>
   );
+}
+
+/** The server's latest "that can't be done" message, shown for a few seconds. */
+function useNotice(): string | null {
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    const show = ({ message }: { message: string }) => setNotice(message);
+    socket.on('notice', show);
+    return () => {
+      socket.off('notice', show);
+    };
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  return notice;
 }
 
 /**
@@ -184,7 +213,7 @@ function useSoundCues(view: HostView | null, clockOffset: number): void {
 
 /**
  * Three keys work anywhere on the TV page: M turns the sound on and off, F goes full screen and
- * back, and P opens and closes the Players panel.
+ * back, and P opens and closes the Players & towers panel.
  */
 function useToolKeys(onPlayersKey: () => void): void {
   useEffect(() => {
@@ -299,6 +328,26 @@ function Lobby({ view, join }: { view: HostView; join: { url: string; unreachabl
           {join.unreachable && (
             <p className="warn">Phones can't open "localhost". Open this page using this computer's network address instead.</p>
           )}
+          {/* How tall a tower must grow to win. It can only be set here, before the game starts. */}
+          <div className="length-pick" role="group" aria-label="Game length: steps to win">
+            <span className="label">Steps to win</span>
+            <div className="length-options">
+              {GAME_LENGTHS.map((steps) => (
+                <button
+                  key={steps}
+                  className={cx('btn', 'length-option', steps === trackLength && 'btn-primary')}
+                  aria-pressed={steps === trackLength}
+                  title={steps < 16 ? 'A shorter game' : steps > 16 ? 'A longer game' : 'The usual game'}
+                  onClick={(event) => {
+                    letGo(event);
+                    socket.emit('setGameLength', steps);
+                  }}
+                >
+                  {steps}
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             className={cx('btn', 'btn-primary', 'btn-start', view.canStart && 'is-ready')}
             disabled={!view.canStart}
@@ -311,9 +360,8 @@ function Lobby({ view, join }: { view: HostView; join: { url: string; unreachabl
           </button>
           <p className="lobby-note">
             {count === 0 ? 'Nobody has joined yet.' : `${count} of ${maxPlayers} players.`}{' '}
-            {count < minPlayers
-              ? `At least ${minPlayers} are needed.`
-              : 'Start here or on any phone. The turn order is picked at random.'}
+            {/* One line, so the game length above has room. (The turn order is picked at random: the README says so.) */}
+            {count < minPlayers ? `At least ${minPlayers} are needed.` : 'Start here or on any phone.'}
           </p>
         </div>
       </div>

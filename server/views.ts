@@ -40,7 +40,8 @@ export function publicView(game: Game): PublicView {
       difficulty: turn.difficulty,
       deadline: game.phase === 'answer' ? turn.deadline : null,
       result: turn.result,
-      answer: revealed && turn.question ? turn.question.answer : null,
+      // A game that a change at the TV ended in the middle of a turn has no ruling: its answer stays hidden.
+      answer: revealed && turn.result !== null && turn.question ? turn.question.answer : null,
       fromStep: turn.fromStep,
       toStep: turn.toStep,
     },
@@ -60,7 +61,22 @@ export function publicView(game: Game): PublicView {
 }
 
 export function hostView(game: Game, lanOrigin: string | null): HostView {
-  return { ...publicView(game), role: 'host', lanOrigin };
+  const call = game.lastCall;
+  return {
+    ...publicView(game),
+    role: 'host',
+    lanOrigin,
+    lastCall: call && {
+      turn: call.turn,
+      playerId: call.playerId,
+      category: call.category,
+      difficulty: call.difficulty,
+      result: call.result,
+      size: call.size,
+      targetId: call.challenge?.targetId ?? null,
+      changed: call.changed,
+    },
+  };
 }
 
 export function phoneView(game: Game, seatId: string | null): PhoneView {

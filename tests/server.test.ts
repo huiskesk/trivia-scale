@@ -37,13 +37,18 @@ function open(url: string): Client {
 interface Host {
   socket: Client;
   view: HostView | null;
+  /** The last "that didn't work" message the server sent the TV. */
+  notice: string | null;
 }
 
 function openHost(url: string): Host {
-  const host: Host = { socket: open(url), view: null };
+  const host: Host = { socket: open(url), view: null, notice: null };
   host.socket.on('connect', () => host.socket.emit('hello', { role: 'host' }));
   host.socket.on('view', (view) => {
     host.view = view as HostView;
+  });
+  host.socket.on('notice', ({ message }) => {
+    host.notice = message;
   });
   return host;
 }
@@ -137,6 +142,29 @@ async function seatPlayers(url: string, names: string[]): Promise<{ host: Host; 
 function phoneOf(phones: Phone[], playerId: string): Phone {
   return phones.find((phone) => phone.view?.me?.id === playerId)!;
 }
+
+/**
+ * Plays the turn that is waiting for a spin, tap by tap: the player spins and picks Hard, the
+ * reader makes the call, and the reveal runs out. Returns the id of the player who was up.
+ */
+async function playTurnByHand(host: Host, phones: Phone[], ruling: 'correct' | 'wrong'): Promise<string> {
+  const { number, playerId } = host.view!.turn!;
+  phoneOf(phones, playerId).socket.emit('spin', 0.5);
+  await waitFor(() => ['choose', 'vote', 'difficulty'].includes(host.view!.phase), 'the wheel to land');
+  const landed = host.view!;
+  if (landed.phase === 'choose') phoneOf(phones, playerId).socket.emit('pickCategory', landed.turn!.options[0]);
+  if (landed.phase === 'vote') {
+    for (const voterId of landed.turn!.vote!.voterIds) phoneOf(phones, voterId).socket.emit('vote', landed.turn!.options[0]);
+  }
+  await waitFor(() => host.view?.phase === 'difficulty', 'the difficulty pick');
+  phoneOf(phones, playerId).socket.emit('chooseDifficulty', 'hard');
+  await waitFor(() => host.view?.phase === 'answer', 'the question');
+  phoneOf(phones, host.view!.turn!.readerId).socket.emit('rule', ruling);
+  await waitFor(() => host.view?.phase === 'finished' || host.view?.turn?.number === number + 1, 'the turn to end');
+  return playerId;
+}
+
+const pause = (ms = 50) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('the game server', () => {
   it('plays a whole game to the top step with a TV and three phones', async () => {
@@ -432,5 +460,125 @@ describe('the game server', () => {
     expect(host.view!.players[0].id).not.toBe(gone.id);
     // The removed player's seat is gone with the game: their phone is back on the name screen.
     await waitFor(() => gonePhone.kicked !== null && gonePhone.view?.me === null, 'the removed phone to be told');
+  });
+
+  it('lets the TV, and only the TV, pick the length of a game, and only before it starts', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann']);
+    expect(host.view!.rules.trackLength).toBe(16);
+
+    // A phone can't change it.
+    phones[0].socket.emit('setGameLength', 10);
+    await pause();
+    expect(host.view!.rules.trackLength).toBe(16);
+
+    host.socket.emit('setGameLength', 10);
+    await waitFor(() => phones.every((phone) => phone.view?.rules.trackLength === 10), 'every phone to hear of it');
+    expect(host.view!.rules.trackLength).toBe(10);
+    // Only the lengths on offer are taken.
+    host.socket.emit('setGameLength', 11);
+    await waitFor(() => host.notice !== null, 'the refusal');
+    expect(host.notice).toBe('A game can be 10, 12, 14, 16, 18, 20 steps long.');
+    expect(host.view!.rules.trackLength).toBe(10);
+
+    phones[1].socket.emit('start'); // a phone starts the game: it is played to the length the TV picked
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
+    host.notice = null;
+    host.socket.emit('setGameLength', 20);
+    await waitFor(() => host.notice !== null, 'the refusal');
+    expect(host.notice).toBe('The length of a game can only be changed before it starts.');
+    expect(host.view!.rules.trackLength).toBe(10);
+
+    // Hard answers are 3 steps each: the first player is over the top at 10 on their fourth turn.
+    phones.forEach((phone) => autoPlay(phone));
+    phoneOf(phones, host.view!.turn!.playerId).socket.emit('spin', 0.5);
+    await waitFor(() => host.view?.phase === 'finished', 'the game to finish', 15000);
+    const winner = host.view!.players.find((player) => player.id === host.view!.winnerId)!;
+    expect(winner.step).toBe(12);
+    expect(host.view!.turn!.number).toBe(7);
+
+    // The length stays for the next game.
+    host.socket.emit('backToLobby');
+    await waitFor(() => host.view?.phase === 'lobby', 'the lobby');
+    expect(host.view!.rules.trackLength).toBe(10);
+  });
+
+  it('lets the TV, and only the TV, change the last call and the towers', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
+    host.socket.emit('start');
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
+    expect(host.view!.lastCall).toBeNull();
+    const firstId = await playTurnByHand(host, phones, 'correct'); // the reader meant to tap Not quite
+    const player = (id: string) => host.view!.players.find((candidate) => candidate.id === id)!;
+    const [prize] = player(firstId).blocks;
+    expect(prize).toMatchObject({ difficulty: 'hard', size: 3 });
+    expect(host.view!.lastCall).toMatchObject({ turn: 1, playerId: firstId, result: 'correct', size: 3, targetId: null, changed: false });
+    expect(phones.every((phone) => !('lastCall' in phone.view!))).toBe(true);
+    const otherId = host.view!.players.find((candidate) => candidate.id !== firstId)!.id;
+
+    // No phone can change a call or a tower, not even the reader's.
+    for (const phone of phones) {
+      phone.socket.emit('changeLastCall', { turn: 1, to: 'wrong' });
+      phone.socket.emit('removeBlock', { playerId: firstId, blockId: prize.id });
+      phone.socket.emit('addBlock', { playerId: otherId, category: 'Science', difficulty: 'hard' });
+    }
+    await pause();
+    expect(player(firstId).blocks).toEqual([prize]);
+    expect(player(otherId).blocks).toEqual([]);
+    expect(host.view!.lastCall).toMatchObject({ result: 'correct', changed: false });
+
+    // The TV can. Every screen sees the tower change, and the game carries on where it was.
+    host.socket.emit('changeLastCall', { turn: 1, to: 'wrong' });
+    await waitFor(() => phones.every((phone) => phone.view!.players.find((each) => each.id === firstId)!.step === 0), 'the block to come off');
+    expect(player(firstId).blocks).toEqual([]);
+    expect(host.view!.lastCall).toMatchObject({ turn: 1, result: 'wrong', changed: true });
+    expect(host.view).toMatchObject({ phase: 'spin', turn: { number: 2 } });
+    expect(server!.game.history.entries[0].result).toBe('wrong');
+
+    host.socket.emit('addBlock', { playerId: otherId, category: 'Science', difficulty: 'medium' });
+    await waitFor(() => player(otherId).step === 2, 'the block to be added');
+    const [added] = player(otherId).blocks;
+    expect(added).toMatchObject({ category: 'Science', difficulty: 'medium', size: 2, wonFrom: null });
+    host.socket.emit('removeBlock', { playerId: otherId, blockId: added.id });
+    await waitFor(() => player(otherId).step === 0, 'the block to come off');
+
+    // A change that can't be made is explained, and a message that makes no sense does no harm.
+    host.socket.emit('removeBlock', { playerId: otherId, blockId: added.id });
+    await waitFor(() => host.notice !== null, 'the refusal');
+    expect(host.notice).toMatch(/no longer in .*'s tower/);
+    host.socket.emit('addBlock', null as never);
+    host.socket.emit('removeBlock', undefined as never);
+    host.socket.emit('changeLastCall', 'wrong' as never);
+    host.socket.emit('addBlock', { playerId: otherId, category: 'History', difficulty: 'easy' });
+    await waitFor(() => player(otherId).step === 1, 'the server to carry on');
+    expect(host.view).toMatchObject({ phase: 'spin', turn: { number: 2 } });
+  });
+
+  it('ends the game when a fix at the TV takes a tower to the top, and carries on when the fix is undone', async () => {
+    const url = await startTestServer();
+    const { host, phones } = await seatPlayers(url, ['Kevin', 'Ann', 'Ben']);
+    host.socket.emit('setGameLength', 12);
+    await waitFor(() => host.view!.rules.trackLength === 12, 'the game length');
+    host.socket.emit('start');
+    await waitFor(() => host.view?.phase === 'spin', 'the first turn');
+    const firstId = await playTurnByHand(host, phones, 'correct');
+    const upId = host.view!.turn!.playerId;
+    const player = (id: string) => host.view!.players.find((candidate) => candidate.id === id)!;
+
+    // Three more Hard blocks put the first player's tower at 12: the top.
+    for (let i = 0; i < 3; i++) host.socket.emit('addBlock', { playerId: firstId, category: 'History', difficulty: 'hard' });
+    await waitFor(() => host.view?.phase === 'finished', 'the game to end');
+    expect(host.view!.winnerId).toBe(firstId);
+    expect(player(firstId).step).toBe(12);
+    await waitFor(() => phones.every((phone) => phone.view?.phase === 'finished' && phone.view.winnerId === firstId), 'the phones to hear of it');
+
+    // One of them comes off again: the game goes on, with the player whose turn was cut short.
+    host.socket.emit('removeBlock', { playerId: firstId, blockId: player(firstId).blocks[3].id });
+    await waitFor(() => host.view?.phase === 'spin', 'the game to go on');
+    expect(host.view).toMatchObject({ winnerId: null, turn: { number: 3, playerId: upId } });
+    expect(player(firstId).step).toBe(9);
+    await playTurnByHand(host, phones, 'wrong');
+    expect(host.view!.turn!.number).toBe(4);
   });
 });

@@ -163,7 +163,7 @@
   gap: calc(var(--u) * 1.4);
 }
 
-/* "Players" and "End game": the two things only the person at the TV's computer does. */
+/* "Players & towers" and "End game": the things only the person at the TV's computer does. */
 .bar-link {
   font-size: calc(var(--u) * 1.3);
   white-space: nowrap;
@@ -1074,6 +1074,30 @@
   color: var(--ink-soft);
 }
 
+/* The game length: six small plaques in a row above Start. The one in force is brass. */
+.length-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6vh min(calc(var(--u) * 1), 1.6cqw);
+}
+
+.length-pick .label {
+  font-size: min(calc(var(--u) * 1), 1.7cqw);
+  white-space: nowrap;
+}
+
+.length-options {
+  display: flex;
+  gap: min(calc(var(--u) * 0.35), 0.6cqw);
+}
+
+.length-option {
+  min-width: 2.3em;
+  padding: 0.44em 0.2em 0.36em;
+  font-size: min(calc(var(--u) * 1.4), 2.3cqw);
+}
+
 /* ---------- Lobby ---------- */
 
 .lobby {
@@ -1949,7 +1973,7 @@
   }
 }
 
-/* ---------- The Players panel: who is in the game, and a way to take someone out ---------- */
+/* ---------- The Players & towers panel: who is in the game, and the ways to put a mistake right ---------- */
 
 .panel-backdrop {
   position: fixed;
@@ -1958,7 +1982,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--u) * 3);
+  padding: calc(var(--u) * 1.5) calc(var(--u) * 3);
   background: rgba(19, 13, 8, 0.6);
 }
 
@@ -1976,6 +2000,28 @@
     inset 0 0 0 calc(var(--u) * 0.28 + var(--hair)) var(--line),
     0 calc(var(--u) * 1.2) calc(var(--u) * 3.5) rgba(0, 0, 0, 0.55);
   font-size: calc(var(--u) * 1.6);
+}
+
+/*
+ * During a game the panel also holds the last call and the tower editor, so it is wider, and its
+ * rows are a little closer together: six players and the last call still fit on a TV without scrolling.
+ */
+.players-panel.has-towers {
+  width: min(100%, calc(var(--u) * 68));
+  padding-block: calc(var(--u) * 1.5) calc(var(--u) * 1.7);
+}
+
+.has-towers .player-rows {
+  gap: calc(var(--u) * 0.5);
+  margin-top: calc(var(--u) * 1);
+}
+
+.has-towers .player-row {
+  padding-block: calc(var(--u) * 0.5);
+}
+
+.has-towers .player-row-text strong {
+  font-size: calc(var(--u) * 1.8);
 }
 
 .players-head {
@@ -2063,6 +2109,11 @@
   white-space: nowrap;
 }
 
+.player-row-buttons {
+  display: flex;
+  gap: calc(var(--u) * 0.6);
+}
+
 /* "Are you sure?": what removing does, then the two answers, under the player's name. */
 .player-confirm {
   grid-column: 1 / -1;
@@ -2076,6 +2127,192 @@
 
 .player-confirm p {
   flex: 1 1 100%;
+}
+
+/* The reader's last call, with the one button that changes it. */
+.last-call {
+  margin-top: calc(var(--u) * 1);
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.2) calc(var(--u) * 0.95);
+  border: var(--hair) solid var(--line-strong);
+  border-radius: calc(var(--u) * 0.4);
+  outline: var(--hair) solid var(--line);
+  outline-offset: calc(var(--u) * -0.3);
+  background: var(--paper);
+}
+
+.last-call.is-empty {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.last-call-what {
+  margin-top: calc(var(--u) * 0.3);
+  font-size: calc(var(--u) * 1.75);
+  line-height: 1.3;
+}
+
+.call-word {
+  font-family: var(--font-display);
+  font-size: 0.9em;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.call-word.is-correct {
+  color: var(--good);
+}
+
+.call-word.is-wrong {
+  color: var(--bad);
+}
+
+/* A fix: its button (and Cancel), then what it does in words. Nothing happens before the click. */
+.fix-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 0.7) calc(var(--u) * 0.9);
+  margin-top: calc(var(--u) * 0.8);
+}
+
+.fix-action .btn,
+.difficulty-choice {
+  flex: none;
+  padding: 0.62em 1.15em 0.54em;
+  font-size: calc(var(--u) * 1.2);
+  white-space: nowrap;
+}
+
+.fix-action .btn:disabled {
+  opacity: 0.45;
+}
+
+.fix-words {
+  flex: 1 1 calc(var(--u) * 22);
+  min-width: 0;
+  line-height: 1.25;
+}
+
+/* A fix that ends the game, or lets a finished game go on, says so in red. */
+.fix-effect {
+  color: var(--rubric);
+  font-weight: 600;
+}
+
+/* One player's tower, opened under their row: its blocks to take off, and the makings of a new one. */
+.tower-editor {
+  grid-column: 1 / -1;
+  padding-top: calc(var(--u) * 0.8);
+  border-top: var(--hair) solid var(--line);
+}
+
+.tower-editor .label {
+  font-size: calc(var(--u) * 1);
+}
+
+.tower-editor-add {
+  margin-top: calc(var(--u) * 1.1);
+}
+
+.tower-editor-empty,
+.tower-editor-hint {
+  margin-top: calc(var(--u) * 0.4);
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.block-chips,
+.add-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.5);
+  margin: calc(var(--u) * 0.5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A block, or a category to make one from: a small tile of the category's marble. */
+.block-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.44em 0.7em 0.38em;
+  border: var(--hair) solid rgba(30, 18, 6, 0.6);
+  border-radius: calc(var(--u) * 0.3);
+  background-color: var(--cat);
+  background-image: url('../textures/marble.jpg'), linear-gradient(180deg, var(--cat-hi) 0%, var(--cat) 48%, var(--cat-lo) 100%);
+  background-size:
+    calc(var(--u) * 30) auto,
+    auto;
+  background-blend-mode: soft-light, normal;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0.1em 0.25em var(--shade);
+  color: var(--paper-hi);
+  font-family: var(--font-display);
+  font-size: calc(var(--u) * 1.1);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.block-chip .icon {
+  font-size: 1.25em;
+  filter: drop-shadow(0 0.03em 0 rgba(0, 0, 0, 0.4));
+}
+
+.block-chip small {
+  font-family: var(--font-body);
+  font-size: 1em;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.block-chip .chip-won {
+  color: var(--gold-hi);
+}
+
+/* The picked tile is ringed in ink, and the others step back. */
+.block-chip.is-picked {
+  outline: max(2px, calc(var(--u) * 0.22)) solid var(--ink);
+  outline-offset: max(1px, calc(var(--u) * 0.12));
+}
+
+.block-chips:has(.is-picked) .block-chip:not(.is-picked),
+.add-choices:has(.block-chip.is-picked) .block-chip:not(.is-picked) {
+  opacity: 0.55;
+}
+
+.block-chip:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- "That can't be done": the server's answer to a fix or a setting it refused ---------- */
+
+.tv-notice {
+  position: fixed;
+  top: calc(var(--u) * 2);
+  left: 50%;
+  z-index: 40;
+  max-width: min(calc(var(--u) * 70), calc(100% - var(--u) * 4));
+  padding: calc(var(--u) * 0.9) calc(var(--u) * 1.6);
+  border: var(--hair) solid #130d08;
+  border-radius: calc(var(--u) * 0.4);
+  background: linear-gradient(180deg, #3b2a1d 0%, #2a1d13 100%);
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 0.2) #33241a,
+    inset 0 0 0 calc(var(--u) * 0.2 + var(--hair)) rgba(201, 163, 72, 0.6),
+    0 calc(var(--u) * 0.5) calc(var(--u) * 1.4) rgba(0, 0, 0, 0.5);
+  color: var(--paper-hi);
+  font-size: calc(var(--u) * 1.7);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  transform: translateX(-50%);
 }
 
 /* ---------- "Waiting for Ann": the game stands still for one person ---------- */

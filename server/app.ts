@@ -293,6 +293,42 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }),
     );
 
+    // Only the TV can change the length of a game, and only before it starts.
+    socket.on('setGameLength', (steps) =>
+      safely('setGameLength', () => {
+        if (socket.data.role !== 'host') return;
+        report(game.setGameLength(steps));
+        broadcast();
+      }),
+    );
+
+    // Only the TV can put a mistake right: change the reader's last call, or take a block off a
+    // tower or add one. A change that leaves a tower at the top ends the game; one that leaves a
+    // finished game without a tower at the top lets it go on.
+    socket.on('changeLastCall', (message) =>
+      safely('changeLastCall', () => {
+        if (socket.data.role !== 'host') return;
+        report(game.changeLastCall(message?.turn, message?.to));
+        broadcast();
+      }),
+    );
+
+    socket.on('removeBlock', (message) =>
+      safely('removeBlock', () => {
+        if (socket.data.role !== 'host') return;
+        report(game.removeBlock(message?.playerId, message?.blockId));
+        broadcast();
+      }),
+    );
+
+    socket.on('addBlock', (message) =>
+      safely('addBlock', () => {
+        if (socket.data.role !== 'host') return;
+        report(game.addBlock(message?.playerId, message?.category, message?.difficulty));
+        broadcast();
+      }),
+    );
+
     socket.on('disconnect', () =>
       safely('disconnect', () => {
         releaseSeat(socket);

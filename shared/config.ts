@@ -46,7 +46,7 @@ export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
 export interface Settings {
-  /** How tall a tower must grow to win, in steps. */
+  /** How tall a tower must grow to win, in steps. The TV can change it before a game starts (see GAME_LENGTHS). */
   trackLength: number;
   /** The size of the block a correct answer adds to the tower, in steps, at each difficulty. */
   stepsFor: Record<Difficulty, number>;
@@ -92,8 +92,22 @@ export const DEFAULT_SETTINGS: Settings = {
   maxPlayers: 6,
 };
 
+/**
+ * The game lengths the TV can choose from before a game starts: how tall a tower must grow to win,
+ * in steps. A lower top makes a shorter game, a higher one a longer game.
+ */
+export const GAME_LENGTHS = [10, 12, 14, 16, 18, 20] as const;
+
+export function isGameLength(value: unknown): value is number {
+  return (GAME_LENGTHS as readonly unknown[]).includes(value);
+}
+
 /** A game needs two players: one to answer and one to read. With fewer left, it goes back to the lobby. */
 export const FEWEST_TO_PLAY = 2;
+
+export function isDifficulty(value: unknown): value is Difficulty {
+  return (DIFFICULTIES as readonly unknown[]).includes(value);
+}
 
 export function difficultyLabel(difficulty: Difficulty): string {
   return difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
