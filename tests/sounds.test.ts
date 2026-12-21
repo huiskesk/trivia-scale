@@ -197,6 +197,44 @@ describe('the sounds the TV plays', () => {
     expect(sounds()).toEqual([]);
   });
 
+  it('plays no second sound when a call is changed at the TV, and applauds when a fix ends the game', () => {
+    const { game, up, third } = threePlayers();
+    spinToCategory(game);
+    game.chooseDifficulty(up.id, 'easy');
+    const sounds = listenTo(game);
+    game.rule(game.turn!.readerId, 'correct');
+    expect(sounds()).toEqual([{ sound: 'rightAnswer' }]);
+
+    // The reader meant Not quite. The answer is still on screen: its sound has played, and no other follows.
+    expect(game.changeLastCall(game.lastCall!.turn, 'wrong').ok).toBe(true);
+    expect(game.phase).toBe('reveal');
+    expect(sounds()).toEqual([]);
+    vi.advanceTimersByTime(game.settings.revealSeconds * 1000);
+    expect(game.phase).toBe('spin');
+    expect(sounds()).toEqual([]);
+
+    // Changed back after the game has moved on: the tower changes quietly.
+    expect(game.changeLastCall(game.lastCall!.turn, 'correct').ok).toBe(true);
+    expect(sounds()).toEqual([]);
+
+    // A block added at the TV lifts a tower to the top: the game ends, with applause.
+    giveTower(game, third.id, [
+      ['History', 'hard'],
+      ['Science', 'hard'],
+      ['Sports', 'hard'],
+      ['Geography', 'hard'],
+      ['Literature', 'hard'],
+    ]);
+    expect(game.addBlock(third.id, 'Science', 'easy').ok).toBe(true);
+    expect(game.phase).toBe('finished');
+    expect(sounds()).toEqual([{ sound: 'winner' }]);
+
+    // Taken off again, the game goes on without a sound.
+    expect(game.removeBlock(third.id, third.blocks[third.blocks.length - 1].id).ok).toBe(true);
+    expect(game.phase).toBe('spin');
+    expect(sounds()).toEqual([]);
+  });
+
   it('plays nothing for the first view after the TV page loads, whatever is happening', () => {
     const { game, up, reader } = threePlayers();
     const [sports] = giveTower(game, reader.id, [['Sports', 'hard']]);

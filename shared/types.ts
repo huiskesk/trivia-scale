@@ -166,11 +166,33 @@ export interface PublicView {
   serverNow: number;
 }
 
+/**
+ * The reader's latest Correct or Not quite. The TV is sent it so that the person there can change
+ * it when the reader tapped the wrong button.
+ */
+export interface LastCall {
+  /** The number of the turn the call was made in. */
+  turn: number;
+  playerId: string;
+  category: Category;
+  difficulty: Difficulty;
+  /** What the call is now. After a change at the TV, this is the changed call. */
+  result: 'correct' | 'wrong';
+  /** How many steps the block in question is worth. */
+  size: number;
+  /** In a challenge: the player whose block was at stake. Null on a normal turn. */
+  targetId: string | null;
+  /** True while the call is not what the reader tapped, because it was changed at the TV. */
+  changed: boolean;
+}
+
 /** What the TV (host page) is sent. */
 export interface HostView extends PublicView {
   role: 'host';
   /** e.g. http://192.168.1.20:3000, so the QR code works when the host page was opened as localhost. */
   lanOrigin: string | null;
+  /** Null in the lobby, before the first call of a game, and once the block it was about is gone. */
+  lastCall: LastCall | null;
 }
 
 /** The question card, sent only to the reader's phone while the question is live. */
@@ -238,6 +260,17 @@ export interface ClientToServerEvents {
    * given up. During a game they sit out, as if they had left, and can come back.
    */
   removePlayer: (seatId: string) => void;
+  /** Only the TV, and only before a game starts: how tall a tower must grow to win, in steps. */
+  setGameLength: (steps: number) => void;
+  /**
+   * Only the TV: the reader tapped the wrong button. Changes the call made in turn number `turn`
+   * to `to`, if that is still the latest call, and moves the block the call was about.
+   */
+  changeLastCall: (message: { turn: number; to: 'correct' | 'wrong' }) => void;
+  /** Only the TV, during a game: take a block off a player's tower. */
+  removeBlock: (message: { playerId: string; blockId: string }) => void;
+  /** Only the TV, during a game: add a block to the top of a player's tower. */
+  addBlock: (message: { playerId: string; category: Category; difficulty: Difficulty }) => void;
 }
 
 /** Events the server sends to a screen. */
